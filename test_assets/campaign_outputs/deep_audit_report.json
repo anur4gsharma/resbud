@@ -1,0 +1,1562 @@
+[
+  {
+    "paper": "paper_1",
+    "title": "Smart Desk-Mounted Posture Monitoring and Personalized Advisory Using Human Pose Estimation",
+    "template": "ieee_conference",
+    "layout": "two_column_academic",
+    "citation_style": "ieee",
+    "authors_in_paper": 5,
+    "meta": {
+      "provider_name": "gemini",
+      "model_name": "gemini-3.1-flash-lite",
+      "duration_ms": 85955,
+      "input_tokens": null,
+      "output_tokens": 3295,
+      "requested_words": 2500,
+      "generated_words": 2441,
+      "words_per_section": {
+        "introduction": 431,
+        "related_work": 350,
+        "methodology": 430,
+        "experimental_results": 390,
+        "discussion": 438,
+        "conclusion": 204
+      },
+      "completion_status": "completed",
+      "missing_sections": [],
+      "evidence_restrictions": [
+        "Monocular depth ambiguity at head yaw >35 deg, desk object occlusion, and reliance on synthetic pilot cohort data without clinical trial verification."
+      ]
+    },
+    "abstract_words": 198,
+    "sections": [
+      {
+        "id": "introduction",
+        "heading": "Introduction and Problem Statement",
+        "words": 431,
+        "state": "draft"
+      },
+      {
+        "id": "related_work",
+        "heading": "Related Work and Theoretical Foundations",
+        "words": 350,
+        "state": "draft"
+      },
+      {
+        "id": "methodology",
+        "heading": "System Architecture and Methodology",
+        "words": 430,
+        "state": "draft"
+      },
+      {
+        "id": "experimental_results",
+        "heading": "Experimental Results",
+        "words": 390,
+        "state": "draft"
+      },
+      {
+        "id": "discussion",
+        "heading": "Discussion and Critical Limitations",
+        "words": 438,
+        "state": "draft"
+      },
+      {
+        "id": "conclusion",
+        "heading": "Conclusion and Future Directions",
+        "words": 206,
+        "state": "draft"
+      }
+    ],
+    "duplicate_paragraphs": 0,
+    "prompt_leaks": [],
+    "placeholder_hits": [],
+    "raw_md_leaks": [],
+    "supplied_refs": 4,
+    "paper_refs": 4,
+    "cited_nums": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "unmapped_ref_ids": [],
+    "apa_cites_count": 0,
+    "orphaned_refs": [],
+    "invented_dois": [],
+    "warnings": [
+      [
+        "GENERAL_REVIEW",
+        null,
+        "Manuscript Completion: [COMPLETED]. Generated 2441 of 2500 requested words across 6 sections. Limitations: Monocular depth ambiguity at head yaw >35 deg, desk object occlusion, and reliance on synthetic pilot cohort data without clinical trial verification.."
+      ],
+      [
+        "CLAIM_NEEDS_REVIEW",
+        null,
+        "The draft contains a numeric value not found in supplied materials. Verify it before use."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "A reference may be incomplete. Verify its author, title, venue, year, and locator."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_mcallister2021] is missing publication title.; Reference [ref_mcallister2021] is missing author information.; Reference [ref_mcallister2021] is missing a valid publication year.; Reference [ref_mcallister2021] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_lugaresi2019] is missing publication title.; Reference [ref_lugaresi2019] is missing author information.; Reference [ref_lugaresi2019] is missing a valid publication year.; Reference [ref_lugaresi2019] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_bazarevsky2020] is missing publication title.; Reference [ref_bazarevsky2020] is missing author information.; Reference [ref_bazarevsky2020] is missing a valid publication year.; Reference [ref_bazarevsky2020] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_singh2022] is missing publication title.; Reference [ref_singh2022] is missing author information.; Reference [ref_singh2022] is missing a valid publication year.; Reference [ref_singh2022] is missing journal/conference venue."
+      ]
+    ],
+    "figures": [
+      {
+        "id": "fig_1",
+        "order": 1,
+        "category": "architecture_diagram",
+        "column_span": "full_width",
+        "related_section": "methodology",
+        "marker_in_sections": [
+          "methodology"
+        ],
+        "mentioned_in_sections": [
+          "methodology"
+        ],
+        "placement_status": "assigned"
+      },
+      {
+        "id": "fig_2",
+        "order": 2,
+        "category": "screenshot",
+        "column_span": "column_width",
+        "related_section": "methodology",
+        "marker_in_sections": [
+          "methodology"
+        ],
+        "mentioned_in_sections": [
+          "methodology"
+        ],
+        "placement_status": "assigned"
+      },
+      {
+        "id": "fig_3",
+        "order": 3,
+        "category": "experimental_result",
+        "column_span": "column_width",
+        "related_section": "experimental_results",
+        "marker_in_sections": [
+          "experimental_results"
+        ],
+        "mentioned_in_sections": [
+          "experimental_results"
+        ],
+        "placement_status": "assigned"
+      }
+    ],
+    "docx": {
+      "bytes": 193117,
+      "media_count": 3,
+      "omml_oMath": 6,
+      "omml_oMathPara": 0,
+      "raw_dollar_leaks": 2,
+      "raw_md_image_leaks": 0,
+      "raw_bold_leaks": 0,
+      "has_review_notes_heading": false
+    },
+    "pdf": {
+      "bytes": 265460,
+      "pages": 5,
+      "raw_dollar_leaks": 2,
+      "raw_md_image_leaks": 0,
+      "raw_bold_leaks": 0,
+      "has_review_notes": false
+    },
+    "libreoffice_docx_pages": 5
+  },
+  {
+    "paper": "paper_2",
+    "title": "A Controlled Evaluation of Sparse, Dense, and Hybrid Retrieval for Evidence-Grounded Question Answering",
+    "template": "ieee_conference",
+    "layout": "two_column_academic",
+    "citation_style": "ieee",
+    "authors_in_paper": 1,
+    "meta": {
+      "provider_name": "gemini",
+      "model_name": "gemini-3.1-flash-lite",
+      "duration_ms": 30835,
+      "input_tokens": null,
+      "output_tokens": 3430,
+      "requested_words": 2500,
+      "generated_words": 2541,
+      "words_per_section": {
+        "introduction": 447,
+        "related_work": 351,
+        "methodology": 452,
+        "results": 516,
+        "discussion": 419,
+        "conclusion": 181
+      },
+      "completion_status": "completed",
+      "missing_sections": [],
+      "evidence_restrictions": [
+        "Benchmark figures are explicitly synthetic; real-world noisy OCR documents and live traffic shifts are not measured."
+      ]
+    },
+    "abstract_words": 175,
+    "sections": [
+      {
+        "id": "introduction",
+        "heading": "Introduction and Problem Statement",
+        "words": 447,
+        "state": "draft"
+      },
+      {
+        "id": "related_work",
+        "heading": "Related Work and Theoretical Foundations",
+        "words": 351,
+        "state": "draft"
+      },
+      {
+        "id": "methodology",
+        "heading": "System Architecture and Methodology",
+        "words": 454,
+        "state": "draft"
+      },
+      {
+        "id": "results",
+        "heading": "Empirical Results and Quantitative Evaluation",
+        "words": 527,
+        "state": "draft"
+      },
+      {
+        "id": "discussion",
+        "heading": "Discussion and Critical Limitations",
+        "words": 419,
+        "state": "draft"
+      },
+      {
+        "id": "conclusion",
+        "heading": "Conclusion and Future Directions",
+        "words": 183,
+        "state": "draft"
+      }
+    ],
+    "duplicate_paragraphs": 0,
+    "prompt_leaks": [],
+    "placeholder_hits": [],
+    "raw_md_leaks": [],
+    "supplied_refs": 4,
+    "paper_refs": 4,
+    "cited_nums": [
+      2,
+      3,
+      4
+    ],
+    "unmapped_ref_ids": [],
+    "apa_cites_count": 0,
+    "orphaned_refs": [
+      "ref_robertson2009"
+    ],
+    "invented_dois": [],
+    "warnings": [
+      [
+        "GENERAL_REVIEW",
+        null,
+        "Manuscript Completion: [COMPLETED]. Generated 2541 of 2500 requested words across 6 sections. Limitations: Benchmark figures are explicitly synthetic; real-world noisy OCR documents and live traffic shifts are not measured.."
+      ],
+      [
+        "CLAIM_NEEDS_REVIEW",
+        null,
+        "The draft contains a numeric value not found in supplied materials. Verify it before use."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "A reference may be incomplete. Verify its author, title, venue, year, and locator."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_robertson2009] is missing publication title.; Reference [ref_robertson2009] is missing author information.; Reference [ref_robertson2009] is missing a valid publication year.; Reference [ref_robertson2009] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_karpukhin2020] is missing publication title.; Reference [ref_karpukhin2020] is missing author information.; Reference [ref_karpukhin2020] is missing a valid publication year.; Reference [ref_karpukhin2020] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_lewis2020] is missing publication title.; Reference [ref_lewis2020] is missing author information.; Reference [ref_lewis2020] is missing a valid publication year.; Reference [ref_lewis2020] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_cormack2009] is missing publication title.; Reference [ref_cormack2009] is missing author information.; Reference [ref_cormack2009] is missing a valid publication year.; Reference [ref_cormack2009] is missing journal/conference venue."
+      ]
+    ],
+    "figures": [
+      {
+        "id": "fig_1",
+        "order": 1,
+        "category": "architecture_diagram",
+        "column_span": "full_width",
+        "related_section": "methodology",
+        "marker_in_sections": [
+          "methodology"
+        ],
+        "mentioned_in_sections": [
+          "methodology"
+        ],
+        "placement_status": "assigned"
+      },
+      {
+        "id": "fig_2",
+        "order": 2,
+        "category": "graph",
+        "column_span": "column_width",
+        "related_section": "results",
+        "marker_in_sections": [
+          "results"
+        ],
+        "mentioned_in_sections": [
+          "results"
+        ],
+        "placement_status": "assigned"
+      }
+    ],
+    "docx": {
+      "bytes": 160110,
+      "media_count": 2,
+      "omml_oMath": 19,
+      "omml_oMathPara": 2,
+      "raw_dollar_leaks": 0,
+      "raw_md_image_leaks": 0,
+      "raw_bold_leaks": 0,
+      "has_review_notes_heading": false
+    },
+    "pdf": {
+      "bytes": 263329,
+      "pages": 4,
+      "raw_dollar_leaks": 0,
+      "raw_md_image_leaks": 0,
+      "raw_bold_leaks": 0,
+      "has_review_notes": false
+    },
+    "libreoffice_docx_pages": 5
+  },
+  {
+    "paper": "paper_3",
+    "title": "An Evaluation of Local-First Persistence Architectures for Offline-Capable Mobile Applications",
+    "template": "default",
+    "layout": "single_column",
+    "citation_style": "apa_7",
+    "authors_in_paper": 2,
+    "meta": {
+      "provider_name": "gemini",
+      "model_name": "gemini-3.1-flash-lite",
+      "duration_ms": 36177,
+      "input_tokens": null,
+      "output_tokens": 2768,
+      "requested_words": 2000,
+      "generated_words": 2051,
+      "words_per_section": {
+        "introduction": 293,
+        "related_work": 212,
+        "methodology": 475,
+        "results": 334,
+        "discussion": 387,
+        "conclusion": 151
+      },
+      "completion_status": "completed",
+      "missing_sections": [],
+      "evidence_restrictions": [
+        "Crash harness simulates process termination in test environments; multi-device CRDT synchronization and hardware flash-controller power loss are not evaluated."
+      ]
+    },
+    "abstract_words": 199,
+    "sections": [
+      {
+        "id": "introduction",
+        "heading": "Introduction and Problem Statement",
+        "words": 293,
+        "state": "draft"
+      },
+      {
+        "id": "related_work",
+        "heading": "Related Work and Theoretical Foundations",
+        "words": 212,
+        "state": "draft"
+      },
+      {
+        "id": "methodology",
+        "heading": "System Architecture and Methodology",
+        "words": 479,
+        "state": "draft"
+      },
+      {
+        "id": "results",
+        "heading": "Empirical Results and Quantitative Evaluation",
+        "words": 347,
+        "state": "draft"
+      },
+      {
+        "id": "discussion",
+        "heading": "Discussion and Critical Limitations",
+        "words": 390,
+        "state": "draft"
+      },
+      {
+        "id": "conclusion",
+        "heading": "Conclusion and Future Directions",
+        "words": 153,
+        "state": "draft"
+      }
+    ],
+    "duplicate_paragraphs": 0,
+    "prompt_leaks": [],
+    "placeholder_hits": [],
+    "raw_md_leaks": [],
+    "supplied_refs": 3,
+    "paper_refs": 3,
+    "cited_nums": [
+      3
+    ],
+    "unmapped_ref_ids": [],
+    "apa_cites_count": 0,
+    "orphaned_refs": [
+      "chis2021",
+      "hipp2020"
+    ],
+    "invented_dois": [],
+    "warnings": [
+      [
+        "GENERAL_REVIEW",
+        null,
+        "Manuscript Completion: [COMPLETED]. Generated 2051 of 2000 requested words across 6 sections. Limitations: Crash harness simulates process termination in test environments; multi-device CRDT synchronization and hardware flash-controller power loss are not evaluated.."
+      ],
+      [
+        "CLAIM_NEEDS_REVIEW",
+        null,
+        "The draft contains a numeric value not found in supplied materials. Verify it before use."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "A reference may be incomplete. Verify its author, title, venue, year, and locator."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [chis2021] is missing publication title.; Reference [chis2021] is missing author information.; Reference [chis2021] is missing a valid publication year.; Reference [chis2021] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [hipp2020] is missing publication title.; Reference [hipp2020] is missing author information.; Reference [hipp2020] is missing a valid publication year.; Reference [hipp2020] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [kleppmann2019] is missing publication title.; Reference [kleppmann2019] is missing author information.; Reference [kleppmann2019] is missing a valid publication year.; Reference [kleppmann2019] is missing journal/conference venue."
+      ]
+    ],
+    "figures": [],
+    "docx": {
+      "bytes": 44301,
+      "media_count": 0,
+      "omml_oMath": 7,
+      "omml_oMathPara": 4,
+      "raw_dollar_leaks": 0,
+      "raw_md_image_leaks": 0,
+      "raw_bold_leaks": 0,
+      "has_review_notes_heading": false
+    },
+    "pdf": {
+      "bytes": 38694,
+      "pages": 5,
+      "raw_dollar_leaks": 0,
+      "raw_md_image_leaks": 0,
+      "raw_bold_leaks": 0,
+      "has_review_notes": false
+    },
+    "libreoffice_docx_pages": 0
+  },
+  {
+    "paper": "paper_4",
+    "title": "Comparative Analysis of Classification Algorithms on Imbalanced Structured Datasets",
+    "template": "ieee_conference",
+    "layout": "two_column_academic",
+    "citation_style": "ieee",
+    "authors_in_paper": 3,
+    "meta": {
+      "provider_name": "gemini",
+      "model_name": "gemini-3.1-flash-lite",
+      "duration_ms": 18342,
+      "input_tokens": null,
+      "output_tokens": 3337,
+      "requested_words": 2500,
+      "generated_words": 2472,
+      "words_per_section": {
+        "introduction": 400,
+        "related_work": 376,
+        "methodology": 459,
+        "results": 412,
+        "discussion": 460,
+        "conclusion": 190
+      },
+      "completion_status": "completed",
+      "missing_sections": [],
+      "evidence_restrictions": [
+        "Relies on synthetic tabular distributions without real-world label noise or temporal concept drift."
+      ]
+    },
+    "abstract_words": 175,
+    "sections": [
+      {
+        "id": "introduction",
+        "heading": "Introduction and Problem Statement",
+        "words": 400,
+        "state": "draft"
+      },
+      {
+        "id": "related_work",
+        "heading": "Related Work and Theoretical Foundations",
+        "words": 376,
+        "state": "draft"
+      },
+      {
+        "id": "methodology",
+        "heading": "System Architecture and Methodology",
+        "words": 470,
+        "state": "draft"
+      },
+      {
+        "id": "results",
+        "heading": "Empirical Results and Quantitative Evaluation",
+        "words": 426,
+        "state": "draft"
+      },
+      {
+        "id": "discussion",
+        "heading": "Discussion and Critical Limitations",
+        "words": 463,
+        "state": "draft"
+      },
+      {
+        "id": "conclusion",
+        "heading": "Conclusion and Future Directions",
+        "words": 192,
+        "state": "draft"
+      }
+    ],
+    "duplicate_paragraphs": 0,
+    "prompt_leaks": [],
+    "placeholder_hits": [],
+    "raw_md_leaks": [],
+    "supplied_refs": 5,
+    "paper_refs": 5,
+    "cited_nums": [],
+    "unmapped_ref_ids": [],
+    "apa_cites_count": 0,
+    "orphaned_refs": [
+      "ref_breiman2001",
+      "ref_friedman2001",
+      "ref_he2009",
+      "ref_chawla2002",
+      "ref_cortes1995"
+    ],
+    "invented_dois": [],
+    "warnings": [
+      [
+        "GENERAL_REVIEW",
+        null,
+        "Manuscript Completion: [COMPLETED]. Generated 2472 of 2500 requested words across 6 sections. Limitations: Relies on synthetic tabular distributions without real-world label noise or temporal concept drift.."
+      ],
+      [
+        "INPUT_CONFLICT",
+        null,
+        "Supplied material gives different values for the same labeled fact. Review and resolve the conflict before submission."
+      ],
+      [
+        "CLAIM_NEEDS_REVIEW",
+        null,
+        "The draft contains a numeric value not found in supplied materials. Verify it before use."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "A reference may be incomplete. Verify its author, title, venue, year, and locator."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Bibliographic reference [ref_cortes1995] 'C. Cortes and V. Vapnik, \"Support-vector networks,\" Machine ' is listed but never cited in manuscript text."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_breiman2001] is missing publication title.; Reference [ref_breiman2001] is missing author information.; Reference [ref_breiman2001] is missing a valid publication year.; Reference [ref_breiman2001] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_friedman2001] is missing publication title.; Reference [ref_friedman2001] is missing author information.; Reference [ref_friedman2001] is missing a valid publication year.; Reference [ref_friedman2001] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_he2009] is missing publication title.; Reference [ref_he2009] is missing author information.; Reference [ref_he2009] is missing a valid publication year.; Reference [ref_he2009] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_chawla2002] is missing publication title.; Reference [ref_chawla2002] is missing author information.; Reference [ref_chawla2002] is missing a valid publication year.; Reference [ref_chawla2002] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_cortes1995] is missing publication title.; Reference [ref_cortes1995] is missing author information.; Reference [ref_cortes1995] is missing a valid publication year.; Reference [ref_cortes1995] is missing journal/conference venue."
+      ]
+    ],
+    "figures": [
+      {
+        "id": "fig_1",
+        "order": 1,
+        "category": "graph",
+        "column_span": "column_width",
+        "related_section": "results",
+        "marker_in_sections": [
+          "results"
+        ],
+        "mentioned_in_sections": [
+          "results"
+        ],
+        "placement_status": "assigned"
+      },
+      {
+        "id": "fig_2",
+        "order": 2,
+        "category": "experimental_result",
+        "column_span": "column_width",
+        "related_section": "results",
+        "marker_in_sections": [
+          "results"
+        ],
+        "mentioned_in_sections": [
+          "results"
+        ],
+        "placement_status": "assigned"
+      },
+      {
+        "id": "fig_3",
+        "order": 3,
+        "category": "graph",
+        "column_span": "full_width",
+        "related_section": "results",
+        "marker_in_sections": [
+          "results"
+        ],
+        "mentioned_in_sections": [
+          "results"
+        ],
+        "placement_status": "assigned"
+      }
+    ],
+    "docx": {
+      "bytes": 242347,
+      "media_count": 3,
+      "omml_oMath": 17,
+      "omml_oMathPara": 12,
+      "raw_dollar_leaks": 0,
+      "raw_md_image_leaks": 0,
+      "raw_bold_leaks": 0,
+      "has_review_notes_heading": false
+    },
+    "pdf": {
+      "bytes": 377809,
+      "pages": 5,
+      "raw_dollar_leaks": 0,
+      "raw_md_image_leaks": 0,
+      "raw_bold_leaks": 0,
+      "has_review_notes": false
+    },
+    "libreoffice_docx_pages": 5
+  },
+  {
+    "paper": "paper_5",
+    "title": "Optimistic Concurrency Control and Fault Recovery in Asynchronous Job Processing Systems",
+    "template": "default",
+    "layout": "two_column_academic",
+    "citation_style": "ieee",
+    "authors_in_paper": 8,
+    "meta": {
+      "provider_name": "gemini",
+      "model_name": "gemini-3.1-flash-lite",
+      "duration_ms": 41355,
+      "input_tokens": null,
+      "output_tokens": 4502,
+      "requested_words": 3500,
+      "generated_words": 3335,
+      "words_per_section": {
+        "introduction": 518,
+        "related_work": 446,
+        "system_architecture": 427,
+        "methodology": 555,
+        "results": 430,
+        "discussion": 547,
+        "conclusion": 246
+      },
+      "completion_status": "completed",
+      "missing_sections": [],
+      "evidence_restrictions": [
+        "Assumes bounded clock skew (<50 ms) and crash-stop rather than Byzantine faults; evaluated on synthetic simulation traces."
+      ]
+    },
+    "abstract_words": 166,
+    "sections": [
+      {
+        "id": "introduction",
+        "heading": "Introduction and Problem Statement",
+        "words": 518,
+        "state": "draft"
+      },
+      {
+        "id": "related_work",
+        "heading": "Related Work and Theoretical Foundations",
+        "words": 449,
+        "state": "draft"
+      },
+      {
+        "id": "system_architecture",
+        "heading": "System Architecture",
+        "words": 427,
+        "state": "draft"
+      },
+      {
+        "id": "methodology",
+        "heading": "System Architecture and Methodology",
+        "words": 555,
+        "state": "draft"
+      },
+      {
+        "id": "results",
+        "heading": "Empirical Results and Quantitative Evaluation",
+        "words": 443,
+        "state": "draft"
+      },
+      {
+        "id": "discussion",
+        "heading": "Discussion and Critical Limitations",
+        "words": 550,
+        "state": "draft"
+      },
+      {
+        "id": "conclusion",
+        "heading": "Conclusion and Future Directions",
+        "words": 248,
+        "state": "draft"
+      }
+    ],
+    "duplicate_paragraphs": 0,
+    "prompt_leaks": [],
+    "placeholder_hits": [],
+    "raw_md_leaks": [],
+    "supplied_refs": 3,
+    "paper_refs": 3,
+    "cited_nums": [
+      1,
+      2,
+      3
+    ],
+    "unmapped_ref_ids": [],
+    "apa_cites_count": 0,
+    "orphaned_refs": [],
+    "invented_dois": [],
+    "warnings": [
+      [
+        "GENERAL_REVIEW",
+        null,
+        "Manuscript Completion: [COMPLETED]. Generated 3335 of 3500 requested words across 7 sections. Limitations: Assumes bounded clock skew (<50 ms) and crash-stop rather than Byzantine faults; evaluated on synthetic simulation traces.."
+      ],
+      [
+        "CLAIM_NEEDS_REVIEW",
+        null,
+        "The draft contains a numeric value not found in supplied materials. Verify it before use."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "A reference may be incomplete. Verify its author, title, venue, year, and locator."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_kung1981] is missing publication title.; Reference [ref_kung1981] is missing author information.; Reference [ref_kung1981] is missing a valid publication year.; Reference [ref_kung1981] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_gray1993] is missing publication title.; Reference [ref_gray1993] is missing author information.; Reference [ref_gray1993] is missing a valid publication year.; Reference [ref_gray1993] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_brooker2015] is missing publication title.; Reference [ref_brooker2015] is missing author information.; Reference [ref_brooker2015] is missing a valid publication year.; Reference [ref_brooker2015] is missing journal/conference venue."
+      ]
+    ],
+    "figures": [
+      {
+        "id": "fig_1",
+        "order": 1,
+        "category": "architecture_diagram",
+        "column_span": "full_width",
+        "related_section": "system_architecture",
+        "marker_in_sections": [
+          "system_architecture"
+        ],
+        "mentioned_in_sections": [
+          "system_architecture"
+        ],
+        "placement_status": "assigned"
+      },
+      {
+        "id": "fig_2",
+        "order": 2,
+        "category": "flowchart",
+        "column_span": "column_width",
+        "related_section": "methodology",
+        "marker_in_sections": [
+          "methodology"
+        ],
+        "mentioned_in_sections": [
+          "methodology"
+        ],
+        "placement_status": "assigned"
+      }
+    ],
+    "docx": {
+      "bytes": 153446,
+      "media_count": 2,
+      "omml_oMath": 30,
+      "omml_oMathPara": 0,
+      "raw_dollar_leaks": 0,
+      "raw_md_image_leaks": 0,
+      "raw_bold_leaks": 0,
+      "has_review_notes_heading": false
+    },
+    "pdf": {
+      "bytes": 258851,
+      "pages": 6,
+      "raw_dollar_leaks": 0,
+      "raw_md_image_leaks": 0,
+      "raw_bold_leaks": 0,
+      "has_review_notes": false
+    },
+    "libreoffice_docx_pages": 0
+  },
+  {
+    "paper": "paper_6",
+    "title": "An Edge-Based Vision System for Real-Time Environmental Monitoring",
+    "template": "default",
+    "layout": "single_column",
+    "citation_style": "user_supplied",
+    "authors_in_paper": 2,
+    "meta": {
+      "provider_name": "gemini",
+      "model_name": "gemini-3.1-flash-lite",
+      "duration_ms": 12173,
+      "input_tokens": null,
+      "output_tokens": 1763,
+      "requested_words": 1200,
+      "generated_words": 1306,
+      "words_per_section": {
+        "introduction": 254,
+        "methodology": 412,
+        "results": 186,
+        "limitations": 193,
+        "conclusion": 99
+      },
+      "completion_status": "completed",
+      "missing_sections": [
+        "methodology",
+        "results"
+      ],
+      "evidence_restrictions": [
+        "Experimental results not collected/provided (status: 'not_collected'). Results budget reallocated to Methodology and Theoretical Discussion to prevent hallucination.",
+        "Thermal throttling in sealed IP67 housings, low-light nocturnal degradation without IR illumination, and complete absence of field validation data."
+      ]
+    },
+    "abstract_words": 162,
+    "sections": [
+      {
+        "id": "introduction",
+        "heading": "Introduction and Problem Statement",
+        "words": 254,
+        "state": "draft"
+      },
+      {
+        "id": "methodology",
+        "heading": "System Architecture and Methodology",
+        "words": 415,
+        "state": "needs_input"
+      },
+      {
+        "id": "results",
+        "heading": "Empirical Results and Quantitative Evaluation",
+        "words": 189,
+        "state": "needs_input"
+      },
+      {
+        "id": "limitations",
+        "heading": "Limitations",
+        "words": 193,
+        "state": "draft"
+      },
+      {
+        "id": "conclusion",
+        "heading": "Conclusion and Future Directions",
+        "words": 101,
+        "state": "draft"
+      }
+    ],
+    "duplicate_paragraphs": 0,
+    "prompt_leaks": [],
+    "placeholder_hits": [],
+    "raw_md_leaks": [],
+    "supplied_refs": 0,
+    "paper_refs": 0,
+    "cited_nums": [],
+    "unmapped_ref_ids": [],
+    "apa_cites_count": 0,
+    "orphaned_refs": [],
+    "invented_dois": [],
+    "warnings": [
+      [
+        "GENERAL_REVIEW",
+        null,
+        "Manuscript Completion: [COMPLETED]. Generated 1306 of 1200 requested words across 5 sections. Limitations: Experimental results not collected/provided (status: 'not_collected'). Results budget reallocated to Methodology and Theoretical Discussion to prevent hallucination.."
+      ],
+      [
+        "MISSING_DATASET_DETAILS",
+        "methodology",
+        "Dataset or material details were marked unavailable. Confirm this status before submission."
+      ],
+      [
+        "MISSING_RESULTS",
+        "results",
+        "Results were not collected. Do not describe outcomes without measured results."
+      ],
+      [
+        "CITATION_NEEDED",
+        "introduction",
+        "No references were supplied. Add verified sources for claims that need citations."
+      ],
+      [
+        "CLAIM_NEEDS_REVIEW",
+        null,
+        "The draft contains a numeric value not found in supplied materials. Verify it before use."
+      ]
+    ],
+    "figures": [],
+    "docx": {
+      "bytes": 41299,
+      "media_count": 0,
+      "omml_oMath": 3,
+      "omml_oMathPara": 2,
+      "raw_dollar_leaks": 0,
+      "raw_md_image_leaks": 0,
+      "raw_bold_leaks": 0,
+      "has_review_notes_heading": false
+    },
+    "pdf": {
+      "bytes": 16775,
+      "pages": 3,
+      "raw_dollar_leaks": 0,
+      "raw_md_image_leaks": 0,
+      "raw_bold_leaks": 0,
+      "has_review_notes": false
+    },
+    "libreoffice_docx_pages": 3
+  },
+  {
+    "paper": "paper_7",
+    "title": "Architecture and Performance Evaluation of a Multimodal Edge Computing System",
+    "template": "ieee_conference",
+    "layout": "two_column_academic",
+    "citation_style": "ieee",
+    "authors_in_paper": 2,
+    "meta": {
+      "provider_name": "gemini",
+      "model_name": "gemini-3.1-flash-lite",
+      "duration_ms": 12568,
+      "input_tokens": null,
+      "output_tokens": 2683,
+      "requested_words": 2000,
+      "generated_words": 1988,
+      "words_per_section": {
+        "introduction": 343,
+        "system_architecture": 286,
+        "methodology": 398,
+        "results": 300,
+        "discussion": 344,
+        "conclusion": 139
+      },
+      "completion_status": "completed",
+      "missing_sections": [],
+      "evidence_restrictions": [
+        "Benchmark curves reflect synthetic profiling rather than multi-month outdoor thermal stress testing."
+      ]
+    },
+    "abstract_words": 178,
+    "sections": [
+      {
+        "id": "introduction",
+        "heading": "Introduction and Problem Statement",
+        "words": 343,
+        "state": "draft"
+      },
+      {
+        "id": "system_architecture",
+        "heading": "System Architecture",
+        "words": 286,
+        "state": "draft"
+      },
+      {
+        "id": "methodology",
+        "heading": "System Architecture and Methodology",
+        "words": 400,
+        "state": "draft"
+      },
+      {
+        "id": "results",
+        "heading": "Empirical Results and Quantitative Evaluation",
+        "words": 313,
+        "state": "draft"
+      },
+      {
+        "id": "discussion",
+        "heading": "Discussion and Critical Limitations",
+        "words": 344,
+        "state": "draft"
+      },
+      {
+        "id": "conclusion",
+        "heading": "Conclusion and Future Directions",
+        "words": 141,
+        "state": "draft"
+      }
+    ],
+    "duplicate_paragraphs": 0,
+    "prompt_leaks": [],
+    "placeholder_hits": [],
+    "raw_md_leaks": [],
+    "supplied_refs": 2,
+    "paper_refs": 2,
+    "cited_nums": [
+      2
+    ],
+    "unmapped_ref_ids": [],
+    "apa_cites_count": 0,
+    "orphaned_refs": [
+      "ref_shi2016"
+    ],
+    "invented_dois": [],
+    "warnings": [
+      [
+        "GENERAL_REVIEW",
+        null,
+        "Manuscript Completion: [COMPLETED]. Generated 1988 of 2000 requested words across 6 sections. Limitations: Benchmark curves reflect synthetic profiling rather than multi-month outdoor thermal stress testing.."
+      ],
+      [
+        "CLAIM_NEEDS_REVIEW",
+        null,
+        "The draft contains a numeric value not found in supplied materials. Verify it before use."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "A reference may be incomplete. Verify its author, title, venue, year, and locator."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_shi2016] is missing publication title.; Reference [ref_shi2016] is missing author information.; Reference [ref_shi2016] is missing a valid publication year.; Reference [ref_shi2016] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_jacob2018] is missing publication title.; Reference [ref_jacob2018] is missing author information.; Reference [ref_jacob2018] is missing a valid publication year.; Reference [ref_jacob2018] is missing journal/conference venue."
+      ]
+    ],
+    "figures": [
+      {
+        "id": "fig_1",
+        "order": 1,
+        "category": "architecture_diagram",
+        "column_span": "full_width",
+        "related_section": "system_architecture",
+        "marker_in_sections": [
+          "system_architecture"
+        ],
+        "mentioned_in_sections": [
+          "system_architecture"
+        ],
+        "placement_status": "assigned"
+      },
+      {
+        "id": "fig_5",
+        "order": 2,
+        "category": "screenshot",
+        "column_span": "column_width",
+        "related_section": "system_architecture",
+        "marker_in_sections": [
+          "system_architecture"
+        ],
+        "mentioned_in_sections": [
+          "system_architecture"
+        ],
+        "placement_status": "assigned"
+      },
+      {
+        "id": "fig_2",
+        "order": 3,
+        "category": "flowchart",
+        "column_span": "column_width",
+        "related_section": "methodology",
+        "marker_in_sections": [
+          "methodology"
+        ],
+        "mentioned_in_sections": [
+          "methodology"
+        ],
+        "placement_status": "assigned"
+      },
+      {
+        "id": "fig_3",
+        "order": 4,
+        "category": "graph",
+        "column_span": "column_width",
+        "related_section": "results",
+        "marker_in_sections": [
+          "results"
+        ],
+        "mentioned_in_sections": [
+          "results"
+        ],
+        "placement_status": "assigned"
+      },
+      {
+        "id": "fig_4",
+        "order": 5,
+        "category": "experimental_result",
+        "column_span": "column_width",
+        "related_section": "results",
+        "marker_in_sections": [
+          "results"
+        ],
+        "mentioned_in_sections": [
+          "results"
+        ],
+        "placement_status": "assigned"
+      },
+      {
+        "id": "fig_6",
+        "order": 6,
+        "category": "graph",
+        "column_span": "column_width",
+        "related_section": "results",
+        "marker_in_sections": [
+          "results"
+        ],
+        "mentioned_in_sections": [
+          "results"
+        ],
+        "placement_status": "assigned"
+      }
+    ],
+    "docx": {
+      "bytes": 301268,
+      "media_count": 6,
+      "omml_oMath": 12,
+      "omml_oMathPara": 2,
+      "raw_dollar_leaks": 0,
+      "raw_md_image_leaks": 0,
+      "raw_bold_leaks": 0,
+      "has_review_notes_heading": false
+    },
+    "pdf": {
+      "bytes": 461596,
+      "pages": 5,
+      "raw_dollar_leaks": 0,
+      "raw_md_image_leaks": 0,
+      "raw_bold_leaks": 0,
+      "has_review_notes": false
+    },
+    "libreoffice_docx_pages": 5
+  },
+  {
+    "paper": "paper_8",
+    "title": "Design and Evaluation of an AI-Assisted Academic Document Processing System",
+    "template": "ieee_conference",
+    "layout": "two_column_academic",
+    "citation_style": "ieee",
+    "authors_in_paper": 4,
+    "meta": {
+      "provider_name": "gemini",
+      "model_name": "gemini-3.1-flash-lite",
+      "duration_ms": 20296,
+      "input_tokens": null,
+      "output_tokens": 3767,
+      "requested_words": 3000,
+      "generated_words": 2791,
+      "words_per_section": {
+        "introduction": 407,
+        "related_work": 406,
+        "methodology": 517,
+        "results": 435,
+        "discussion": 579,
+        "conclusion": 281
+      },
+      "completion_status": "completed",
+      "missing_sections": [],
+      "evidence_restrictions": [
+        "Scanned image-only PDFs without embedded text streams require external OCR; cross-source conflict detection uses regex-labeled fact patterns."
+      ]
+    },
+    "abstract_words": 166,
+    "sections": [
+      {
+        "id": "introduction",
+        "heading": "Introduction and Problem Statement",
+        "words": 407,
+        "state": "draft"
+      },
+      {
+        "id": "related_work",
+        "heading": "Related Work and Theoretical Foundations",
+        "words": 406,
+        "state": "draft"
+      },
+      {
+        "id": "methodology",
+        "heading": "System Architecture and Methodology",
+        "words": 519,
+        "state": "draft"
+      },
+      {
+        "id": "results",
+        "heading": "Empirical Results and Quantitative Evaluation",
+        "words": 447,
+        "state": "draft"
+      },
+      {
+        "id": "discussion",
+        "heading": "Discussion and Critical Limitations",
+        "words": 581,
+        "state": "draft"
+      },
+      {
+        "id": "conclusion",
+        "heading": "Conclusion and Future Directions",
+        "words": 283,
+        "state": "draft"
+      }
+    ],
+    "duplicate_paragraphs": 0,
+    "prompt_leaks": [],
+    "placeholder_hits": [],
+    "raw_md_leaks": [],
+    "supplied_refs": 20,
+    "paper_refs": 20,
+    "cited_nums": [
+      2,
+      3,
+      4
+    ],
+    "unmapped_ref_ids": [],
+    "apa_cites_count": 0,
+    "orphaned_refs": [
+      "ref_01",
+      "ref_05",
+      "ref_06",
+      "ref_07",
+      "ref_08",
+      "ref_09",
+      "ref_10",
+      "ref_11",
+      "ref_12",
+      "ref_13",
+      "ref_14",
+      "ref_15",
+      "ref_16",
+      "ref_17",
+      "ref_18",
+      "ref_19",
+      "ref_20"
+    ],
+    "invented_dois": [],
+    "warnings": [
+      [
+        "GENERAL_REVIEW",
+        null,
+        "Manuscript Completion: [COMPLETED]. Generated 2791 of 3000 requested words across 6 sections. Limitations: Scanned image-only PDFs without embedded text streams require external OCR; cross-source conflict detection uses regex-labeled fact patterns.."
+      ],
+      [
+        "INPUT_CONFLICT",
+        null,
+        "Supplied material gives different values for the same labeled fact. Review and resolve the conflict before submission."
+      ],
+      [
+        "CLAIM_NEEDS_REVIEW",
+        null,
+        "The draft contains a numeric value not found in supplied materials. Verify it before use."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "A reference may be incomplete. Verify its author, title, venue, year, and locator."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Bibliographic reference [ref_05] 'A. Researcher5 and B. Coauthor5, \"Document structure extract' is listed but never cited in manuscript text."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Bibliographic reference [ref_06] 'A. Researcher6 and B. Coauthor6, \"Document structure extract' is listed but never cited in manuscript text."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Bibliographic reference [ref_07] 'A. Researcher7 and B. Coauthor7, \"Document structure extract' is listed but never cited in manuscript text."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Bibliographic reference [ref_08] 'A. Researcher8 and B. Coauthor8, \"Document structure extract' is listed but never cited in manuscript text."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Bibliographic reference [ref_09] 'A. Researcher9 and B. Coauthor9, \"Document structure extract' is listed but never cited in manuscript text."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Bibliographic reference [ref_10] 'A. Researcher10 and B. Coauthor10, \"Document structure extra' is listed but never cited in manuscript text."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Bibliographic reference [ref_11] 'A. Researcher11 and B. Coauthor11, \"Document structure extra' is listed but never cited in manuscript text."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Bibliographic reference [ref_12] 'A. Researcher12 and B. Coauthor12, \"Document structure extra' is listed but never cited in manuscript text."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Bibliographic reference [ref_13] 'A. Researcher13 and B. Coauthor13, \"Document structure extra' is listed but never cited in manuscript text."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Bibliographic reference [ref_14] 'A. Researcher14 and B. Coauthor14, \"Document structure extra' is listed but never cited in manuscript text."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Bibliographic reference [ref_15] 'A. Researcher15 and B. Coauthor15, \"Document structure extra' is listed but never cited in manuscript text."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Bibliographic reference [ref_16] 'A. Researcher16 and B. Coauthor16, \"Document structure extra' is listed but never cited in manuscript text."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Bibliographic reference [ref_17] 'A. Researcher17 and B. Coauthor17, \"Document structure extra' is listed but never cited in manuscript text."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Bibliographic reference [ref_18] 'A. Researcher18 and B. Coauthor18, \"Document structure extra' is listed but never cited in manuscript text."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Bibliographic reference [ref_19] 'C. Author19, \"PDF table parsing survey,\" ACM Comput. Surv., ' is listed but never cited in manuscript text."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Bibliographic reference [ref_20] 'A. Researcher1 and B. Coauthor1, \"Document structure extract' is listed but never cited in manuscript text."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_01] is missing publication title.; Reference [ref_01] is missing author information.; Reference [ref_01] is missing a valid publication year.; Reference [ref_01] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_02] is missing publication title.; Reference [ref_02] is missing author information.; Reference [ref_02] is missing a valid publication year.; Reference [ref_02] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_03] is missing publication title.; Reference [ref_03] is missing author information.; Reference [ref_03] is missing a valid publication year.; Reference [ref_03] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_04] is missing publication title.; Reference [ref_04] is missing author information.; Reference [ref_04] is missing a valid publication year.; Reference [ref_04] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_05] is missing publication title.; Reference [ref_05] is missing author information.; Reference [ref_05] is missing a valid publication year.; Reference [ref_05] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_06] is missing publication title.; Reference [ref_06] is missing author information.; Reference [ref_06] is missing a valid publication year.; Reference [ref_06] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_07] is missing publication title.; Reference [ref_07] is missing author information.; Reference [ref_07] is missing a valid publication year.; Reference [ref_07] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_08] is missing publication title.; Reference [ref_08] is missing author information.; Reference [ref_08] is missing a valid publication year.; Reference [ref_08] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_09] is missing publication title.; Reference [ref_09] is missing author information.; Reference [ref_09] is missing a valid publication year.; Reference [ref_09] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_10] is missing publication title.; Reference [ref_10] is missing author information.; Reference [ref_10] is missing a valid publication year.; Reference [ref_10] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_11] is missing publication title.; Reference [ref_11] is missing author information.; Reference [ref_11] is missing a valid publication year.; Reference [ref_11] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_12] is missing publication title.; Reference [ref_12] is missing author information.; Reference [ref_12] is missing a valid publication year.; Reference [ref_12] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_13] is missing publication title.; Reference [ref_13] is missing author information.; Reference [ref_13] is missing a valid publication year.; Reference [ref_13] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_14] is missing publication title.; Reference [ref_14] is missing author information.; Reference [ref_14] is missing a valid publication year.; Reference [ref_14] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_15] is missing publication title.; Reference [ref_15] is missing author information.; Reference [ref_15] is missing a valid publication year.; Reference [ref_15] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_16] is missing publication title.; Reference [ref_16] is missing author information.; Reference [ref_16] is missing a valid publication year.; Reference [ref_16] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_17] is missing publication title.; Reference [ref_17] is missing author information.; Reference [ref_17] is missing a valid publication year.; Reference [ref_17] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_18] is missing publication title.; Reference [ref_18] is missing author information.; Reference [ref_18] is missing a valid publication year.; Reference [ref_18] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_19] is missing publication title.; Reference [ref_19] is missing author information.; Reference [ref_19] is missing a valid publication year.; Reference [ref_19] is missing journal/conference venue."
+      ],
+      [
+        "REFERENCE_INCOMPLETE",
+        null,
+        "Reference [ref_20] is missing publication title.; Reference [ref_20] is missing author information.; Reference [ref_20] is missing a valid publication year.; Reference [ref_20] is missing journal/conference venue."
+      ]
+    ],
+    "figures": [
+      {
+        "id": "fig_1",
+        "order": 1,
+        "category": "architecture_diagram",
+        "column_span": "full_width",
+        "related_section": "methodology",
+        "marker_in_sections": [
+          "methodology"
+        ],
+        "mentioned_in_sections": [
+          "methodology"
+        ],
+        "placement_status": "assigned"
+      },
+      {
+        "id": "fig_2",
+        "order": 2,
+        "category": "graph",
+        "column_span": "column_width",
+        "related_section": "results",
+        "marker_in_sections": [
+          "results"
+        ],
+        "mentioned_in_sections": [
+          "results"
+        ],
+        "placement_status": "assigned"
+      }
+    ],
+    "docx": {
+      "bytes": 151488,
+      "media_count": 2,
+      "omml_oMath": 18,
+      "omml_oMathPara": 2,
+      "raw_dollar_leaks": 0,
+      "raw_md_image_leaks": 0,
+      "raw_bold_leaks": 0,
+      "has_review_notes_heading": false
+    },
+    "pdf": {
+      "bytes": 229239,
+      "pages": 5,
+      "raw_dollar_leaks": 0,
+      "raw_md_image_leaks": 0,
+      "raw_bold_leaks": 0,
+      "has_review_notes": false
+    },
+    "libreoffice_docx_pages": 0
+  }
+]

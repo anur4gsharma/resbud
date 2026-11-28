@@ -90,7 +90,11 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
     super.initState();
     _workspaceMode = widget.initialMode;
     _versionsFuture = widget.repository.listPaperVersions(widget.project.id);
-    _exportApi = widget.exportApi ?? DocxExportApiClient.fromEnvironment();
+    _exportApi = widget.exportApi ??
+        DocxExportApiClient.fromEnvironment(
+          tokenProvider: () =>
+              widget.repository.getSetting('session_bearer_token'),
+        );
     _fileSaver = widget.fileSaver ?? LocalDocxFileSaver();
     final projectPrefs = widget.project.projectContext['preferences'];
     if (projectPrefs is Map && projectPrefs['include_review_notes_appendix'] == true) {

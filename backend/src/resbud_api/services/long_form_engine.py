@@ -242,7 +242,14 @@ async def generate_long_form_manuscript(
         section_id=None,
     )
 
-    all_warnings = [completion_warning] + integrity_warnings + failure_warnings
+    raw_warnings = [completion_warning] + integrity_warnings + failure_warnings
+    seen_warn_keys: set[tuple[str, str | None, str]] = set()
+    all_warnings: list[ReviewWarning] = []
+    for w in raw_warnings:
+        key = (w.code, w.section_id, w.message)
+        if key not in seen_warn_keys:
+            seen_warn_keys.add(key)
+            all_warnings.append(w)
     paper = paper.model_copy(update={"review_warnings": all_warnings})
 
     elapsed_ms = int((perf_counter() - started) * 1000)

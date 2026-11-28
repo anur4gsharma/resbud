@@ -362,3 +362,76 @@ def test_docx_export_review_notes_appendix_enabled_adds_appendix() -> None:
     assert "Author Review Notes" in all_text
     assert "Empirical validation dataset was not provided." in all_text
     assert "Specific experimental results were not provided" in all_text
+
+
+def test_docx_export_honors_explicit_layout_override_on_ieee_conference() -> None:
+    """DEF-004: Explicit ?layout=single_column must override ieee_conference two-column default."""
+    import xml.etree.ElementTree as ET
+    import zipfile
+
+    paper = copy.deepcopy(PAPER)
+    paper["document_template"] = "ieee_conference"
+    paper["page_layout"] = "two_column_academic"
+
+    async def req(query: str) -> httpx.Response:
+        transport = httpx.ASGITransport(app=_app(), raise_app_exceptions=False)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            return await client.post(f"/api/v1/exports/docx{query}", json=paper)
+
+    resp_single = asyncio.run(req("?layout=single_column"))
+    resp_two = asyncio.run(req("?layout=two_column_academic"))
+    assert resp_single.status_code == 200
+    assert resp_two.status_code == 200
+
+    with zipfile.ZipFile(BytesIO(resp_single.content)) as z_single:
+        xml_single = z_single.read("word/document.xml")
+    with zipfile.ZipFile(BytesIO(resp_two.content)) as z_two:
+        xml_two = z_two.read("word/document.xml")
+
+    ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+    cols_single = ET.fromstring(xml_single).findall(".//w:cols", ns)
+    cols_two = ET.fromstring(xml_two).findall(".//w:cols", ns)
+    assert all(c.attrib.get(f"{{{ns['w']}}}num", "1") == "1" for c in cols_single)
+    assert any(c.attrib.get(f"{{{ns['w']}}}num") == "2" for c in cols_two)
+
+
+def test_docx_fixed_layout_tables_post_equation_period_inline_headings_and_tab_math_repair() -> None:
+    """DEF-005/DEF-006/DEF-012: Verify fixed-width tables, prose cleanup, heading split, and tab math."""
+    import xml.etree.ElementTree as ET
+    import zipfile
+
+    paper = copy.deepcopy(PAPER)
+    paper["document_template"] = "ieee_conference"
+    paper["sections"][0]["content"] = (
+        "Angle metric $	heta = 0.5$ is defined below:\n\n"
+        "$$x = y + z$$\n\n"
+        ". Where x denotes baseline score. ### Model Pipeline The pipeline runs locally.\n\n"
+        "| Method | Accuracy | Description |\n"
+        "| --- | --- | --- |\n"
+        "| Proposed | 0.91 | Hybrid dense-sparse fusion pipeline with reciprocal rank aggregation |"
+    )
+
+    async def req() -> httpx.Response:
+        transport = httpx.ASGITransport(app=_app(), raise_app_exceptions=False)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            return await client.post("/api/v1/exports/docx", json=paper)
+
+    resp = asyncio.run(req())
+    assert resp.status_code == 200
+
+    with zipfile.ZipFile(BytesIO(resp.content)) as archive:
+        root = ET.fromstring(archive.read("word/document.xml"))
+
+    ns = {
+        "w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+        "m": "http://schemas.openxmlformats.org/officeDocument/2006/math",
+    }
+    full_text = "".join(root.itertext())
+    assert ". Where x" not in full_text
+    assert "###" not in full_text
+    assert "$" not in full_text
+    assert len(root.findall(".//m:oMath", ns)) >= 2
+    layouts = root.findall(".//w:tblLayout", ns)
+    assert layouts and all(
+        el.attrib.get(f"{{{ns['w']}}}type") == "fixed" for el in layouts
+    )

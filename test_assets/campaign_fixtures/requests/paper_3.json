@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "project": {
+    "title": "An Evaluation of Local-First Persistence Architectures for Offline-Capable Mobile Applications",
+    "research_field": "Software Engineering and Mobile Systems",
+    "research_question": "How do transactional SQLite metadata tables paired with file-backed asset storage and blob fallbacks compare against inline JSON blobs and uncoordinated file writes for mobile crash safety and read latency?",
+    "objectives": [
+      "Evaluate SQLite ACID transactions with foreign-key enforcement and append-only versioning",
+      "Compare crash safety and orphaned-asset prevention across three mobile storage patterns",
+      "Verify zero-loss schema migrations from v1 to v3"
+    ],
+    "claimed_contribution": "An empirical architectural evaluation showing transactional relational metadata with file-backed storage and SQLite blob fallback delivers 21 ms synthetic read latency and 100% crash-recovery preservation across 500 simulated kills.",
+    "methodology_status": "provided",
+    "methodology": "Three-table SQLite schema (projects, paper_versions, project_figures) with BEGIN IMMEDIATE transactions, append-only version numbers, ProjectImageStorage filesystem abstraction, and SQLite project_image_blobs fallback.",
+    "dataset_or_materials_status": "provided",
+    "dataset_or_materials": "500 synthetic interrupted-save crash-recovery simulations and v1->v3 schema migration datasets.",
+    "results_status": "provided",
+    "results": "Transactional metadata + storage key yielded 21 ms synthetic read latency (vs 142 ms inline base64 JSON) with 100% snapshot preservation across 500 simulated interrupted saves and 0 orphaned records.",
+    "limitations_status": "provided",
+    "limitations": "Crash harness simulates process termination in test environments; multi-device CRDT synchronization and hardware flash-controller power loss are not evaluated."
+  },
+  "source_draft": "An Evaluation of Local-First Persistence Architectures for Offline-Capable Mobile Applications\n\nResearch Field\n\nSoftware Engineering and Mobile Data Persistence Systems\n\nProblem Statement\n\nOffline-capable mobile drafting applications require transactional guarantees across structured metadata and large binary media assets. Naively storing base64 image blobs inside JSON columns inflates database sizes and degrades query latency, whereas uncoordinated filesystem writes risk orphaned assets or partial state corruption on abrupt OS process termination.\n\nObjectives\n\n- Evaluate SQLite ACID transaction boundaries paired with file-backed asset storage and blob fallbacks.\n\n- Measure crash recovery invariants across schema migrations from v1 to v3.\n\n- Formulate deterministic consistency checks preventing orphaned figure keys and corrupted drafts.\n\nMethodology\n\nWe evaluate a three-table relational schema (projects, paper_versions, project_figures) augmented with a content-addressed storage abstraction (ProjectImageStorage). Structured edits execute inside SQLite BEGIN IMMEDIATE transactions with foreign_keys=ON. Version snapshots are append-only, preserving every historical version_number with explicit origin tags ('generation', 'section_acceptance', 'manual_edit', 'import'). Image binaries are written to local application storage with deterministic fallback to project_image_blobs when platform directory channels are unavailable.\n\nResults\n\nIn synthetic crash-recovery simulations across 500 interrupted save cycles, transactional metadata coupled with fallback blob persistence preserved 100% of committed manuscript versions without destroying prior snapshots. Schema migration tests from v1 to v3 retained 100% of legacy drafts and figure bindings.\n\nLimitations\n\nSynthetic test harnesses approximate OS process death; long-term flash wear and multi-device conflict resolution under CRDT sync remain out of scope for purely local-first single-device storage.\n\nReferences\n\nKleppmann, M., Wiggins, A., van Hardenberg, P., & McGranaghan, M. (2019). Local-first software: You own your data, in spite of the cloud. Proceedings of ACM SIGPLAN Onward!, 154-178.\n\nHipp, D. R. (2020). SQLite Write-Ahead Logging and Atomic Commit. SQLite Technical Architecture Note.\n\nChis, A., & Nierstrasz, O. (2021). Moldable offline storage patterns in mobile engineering. Journal of Systems and Software, 174, 110891.\nPersistence Strategy | Crash Safety | Read Latency (Synthetic)\nInline Base64 JSON | Atomic but high bloat | 142 ms\nUncoordinated File + DB | Orphan risk on kill | 18 ms\nTransactional Meta + Storage Key | ACID + Blob Fallback | 21 ms",
+  "references": [
+    {
+      "id": "kleppmann2019",
+      "text": "Kleppmann, M., Wiggins, A., van Hardenberg, P., & McGranaghan, M. (2019). Local-first software: You own your data, in spite of the cloud. Proceedings of ACM SIGPLAN Onward!, 154-178."
+    },
+    {
+      "id": "hipp2020",
+      "text": "Hipp, D. R. (2020). SQLite Write-Ahead Logging and Atomic Commit. SQLite Technical Architecture Note."
+    },
+    {
+      "id": "chis2021",
+      "text": "Chis, A., & Nierstrasz, O. (2021). Moldable offline storage patterns in mobile engineering. Journal of Systems and Software, 174, 110891."
+    }
+  ],
+  "preferences": {
+    "target_word_count": 2000,
+    "desired_sections": [
+      "introduction",
+      "related_work",
+      "methodology",
+      "results",
+      "discussion",
+      "conclusion"
+    ],
+    "citation_style": "apa_7",
+    "page_layout": "single_column",
+    "document_template": "default",
+    "authors": [
+      {
+        "id": "a1",
+        "name": "Dr. Hannah Brooks",
+        "order": 1,
+        "affiliation_ids": [
+          "aff_se1"
+        ],
+        "email": "h.brooks@northbridge.ac.uk",
+        "is_corresponding": true
+      },
+      {
+        "id": "a2",
+        "name": "Mateo Alvarez",
+        "order": 2,
+        "affiliation_ids": [
+          "aff_se1"
+        ],
+        "email": "m.alvarez@northbridge.ac.uk",
+        "is_corresponding": false
+      }
+    ],
+    "affiliations": [
+      {
+        "id": "aff_se1",
+        "department": "Department of Software Systems",
+        "institution": "Northbridge University",
+        "city": "Edinburgh",
+        "country": "UK"
+      }
+    ],
+    "figures": null,
+    "include_review_notes_appendix": false
+  }
+}

@@ -87,7 +87,12 @@ def export_paper_docx(
         )
         sanitized_paper, _ = process_manuscript_equations(sanitized_paper)
 
-        if effective_template == "ieee_conference" or effective_layout == "two_column_academic":
+        use_two_column = (
+            effective_layout == "two_column_academic"
+            if layout in ("single_column", "two_column_academic")
+            else (effective_template == "ieee_conference" or effective_layout == "two_column_academic")
+        )
+        if use_two_column:
             document = _create_ieee_conference_document(sanitized_paper, review_notes=review_notes)
         else:
             document = _create_document(sanitized_paper, review_notes=review_notes)

@@ -143,7 +143,11 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
   @override
   void initState() {
     super.initState();
-    _exportApi = widget.exportApi ?? DocxExportApiClient.fromEnvironment();
+    _exportApi = widget.exportApi ??
+        DocxExportApiClient.fromEnvironment(
+          tokenProvider: () =>
+              widget.repository.getSetting('session_bearer_token'),
+        );
     _fileSaver = widget.fileSaver ?? LocalDocxFileSaver();
     final context = widget.project.projectContext;
     _versions = widget.repository.listPaperVersions(widget.project.id);
@@ -323,35 +327,69 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
     final title = _controllers['title']!.text.trim();
     final desc = _controllers['description']?.text.trim() ?? '';
 
+    final rawDraft = _controllers['source_draft']!.text.trim();
+    ExtractedProjectData? extractedDoc;
+    if (_documentMode && rawDraft.isNotEmpty) {
+      extractedDoc = const DocumentProjectExtractor().extract(
+        fileName: 'source_draft.txt',
+        rawText: rawDraft,
+      );
+    }
+
     final researchQuestion = _documentMode && _controllers['research_question']!.text.trim().isEmpty
-        ? (desc.isNotEmpty ? desc : 'How can the research in "$title" be systematically formalized and evaluated?')
+        ? (desc.isNotEmpty
+            ? desc
+            : (extractedDoc?.researchQuestion.isNotEmpty == true
+                ? extractedDoc!.researchQuestion
+                : 'How can the research in "$title" be systematically formalized and evaluated?'))
         : _controllers['research_question']!.text.trim();
 
     final researchField = _documentMode && _controllers['research_field']!.text.trim().isEmpty
-        ? 'Scientific & Academic Research'
+        ? (extractedDoc?.researchField.isNotEmpty == true
+            ? extractedDoc!.researchField
+            : 'Scientific & Academic Research')
         : _controllers['research_field']!.text.trim();
 
     final objectives = _documentMode && _nonblankLines(_controllers['objectives']!.text).isEmpty
-        ? [
-            if (desc.isNotEmpty) desc,
-            'Formalize research methodology and experimental benchmark evaluation.',
-          ]
+        ? (extractedDoc != null && extractedDoc.objectives.isNotEmpty
+            ? extractedDoc.objectives
+            : [
+                if (desc.isNotEmpty) desc,
+                'Formalize research methodology and experimental benchmark evaluation.',
+              ])
         : _nonblankLines(_controllers['objectives']!.text);
 
     final claimedContribution = _documentMode && _controllers['claimed_contribution']!.text.trim().isEmpty
-        ? desc
+        ? (desc.isNotEmpty ? desc : (extractedDoc?.claimedContribution ?? ''))
         : _controllers['claimed_contribution']!.text.trim();
 
     final statusEntries = <String, Object?>{};
     for (final entry in _statusDetails.entries) {
-      final currentStatus = _statuses[entry.key];
+      var currentStatus = _statuses[entry.key];
+      var textVal = _controllers[entry.value]!.text.trim();
+      if (_documentMode && textVal.isEmpty && extractedDoc != null) {
+        final fallbackVal = switch (entry.value) {
+          'methodology' => extractedDoc.methodology,
+          'dataset_or_materials' => extractedDoc.dataset,
+          'results' => extractedDoc.results,
+          'limitations' => extractedDoc.limitations,
+          _ => null,
+        };
+        if (fallbackVal != null && fallbackVal.trim().isNotEmpty) {
+          textVal = fallbackVal.trim();
+          currentStatus = 'provided';
+        }
+      }
       final statusVal = (_documentMode && (currentStatus == null || currentStatus == 'unknown'))
-          ? 'not_available'
+          ? (textVal.isNotEmpty ? 'provided' : 'not_available')
           : currentStatus;
       statusEntries[entry.key] = statusVal;
-      final textVal = _controllers[entry.value]!.text.trim();
       statusEntries[entry.value] = textVal.isEmpty ? null : textVal;
     }
+
+    final refLines = _nonblankLines(_controllers['references']!.text).isNotEmpty
+        ? _nonblankLines(_controllers['references']!.text)
+        : (extractedDoc?.references ?? const <String>[]);
 
     return {
       'title': title,
@@ -363,14 +401,10 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
       'claimed_contribution': claimedContribution,
       ...statusEntries,
       'references': [
-        for (
-          var index = 0;
-          index < _nonblankLines(_controllers['references']!.text).length;
-          index++
-        )
+        for (var index = 0; index < refLines.length; index++)
           {
             'id': 'ref_${index + 1}',
-            'text': _nonblankLines(_controllers['references']!.text)[index],
+            'text': refLines[index],
           },
       ],
       'preferences': {
@@ -1169,12 +1203,12 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                 const SizedBox(height: 12),
                 if (!hasVersions) ...[
                   Text(
-                    'No paper generated yet. Click "Generate Paper with AI" above to analyze your attached research material and synthesize your paper draft.',
+                    'No paper generated yet. Tap "Generate" below to analyze your attached research material and synthesize your paper draft.',
                     style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Once generated, your paper will appear here with direct options to View & Edit in the full editor or Download as a formatted DOCX document.',
+                    'Once generated, your paper will appear here with direct options to View & Edit in the full editor or Download as DOCX or PDF.',
                     style: TextStyle(
                       color: Colors.grey.shade600,
                       fontSize: 12,
@@ -1721,6 +1755,43 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                 _controllers['title']!.text.trim() == 'Scientific Research Study') &&
             analysis.inferredTitle.isNotEmpty) {
           _controllers['title']!.text = analysis.inferredTitle;
+        }
+
+        if (_controllers['research_field']!.text.trim().isEmpty &&
+            analysis.inferredField.isNotEmpty) {
+          _controllers['research_field']!.text = analysis.inferredField;
+        }
+        if (_controllers['research_question']!.text.trim().isEmpty &&
+            analysis.inferredQuestion.isNotEmpty) {
+          _controllers['research_question']!.text = analysis.inferredQuestion;
+        }
+        if (_controllers['objectives']!.text.trim().isEmpty &&
+            analysis.inferredObjectives.isNotEmpty) {
+          _controllers['objectives']!.text = analysis.inferredObjectives.join('\n');
+        }
+        if (_controllers['methodology']!.text.trim().isEmpty &&
+            analysis.methodologySummary != null &&
+            analysis.methodologySummary!.trim().isNotEmpty) {
+          _controllers['methodology']!.text = analysis.methodologySummary!.trim();
+          _statuses['methodology_status'] = 'provided';
+        }
+        if (_controllers['dataset_or_materials']!.text.trim().isEmpty &&
+            analysis.datasetSummary != null &&
+            analysis.datasetSummary!.trim().isNotEmpty) {
+          _controllers['dataset_or_materials']!.text = analysis.datasetSummary!.trim();
+          _statuses['dataset_or_materials_status'] = 'provided';
+        }
+        if (_controllers['results']!.text.trim().isEmpty &&
+            analysis.resultsSummary != null &&
+            analysis.resultsSummary!.trim().isNotEmpty) {
+          _controllers['results']!.text = analysis.resultsSummary!.trim();
+          _statuses['results_status'] = 'provided';
+        }
+        if (_controllers['limitations']!.text.trim().isEmpty &&
+            analysis.limitationsSummary != null &&
+            analysis.limitationsSummary!.trim().isNotEmpty) {
+          _controllers['limitations']!.text = analysis.limitationsSummary!.trim();
+          _statuses['limitations_status'] = 'provided';
         }
 
         if (_controllers['references']!.text.trim().isEmpty &&

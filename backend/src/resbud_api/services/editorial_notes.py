@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from resbud_api.domain.models import PaperDraft, PaperSection
+from resbud_api.services.math_omml import repair_latex_control_chars
 
 # Pattern matching bracketed editorial disclaimers, system placeholders, and review notes
 # while strictly preserving citations ([1], [1-3], [Smith et al., 2024]) and math intervals ([0, 1]).
@@ -23,7 +24,7 @@ def clean_editorial_notes_from_text(text: str) -> tuple[str, list[str]]:
         extracted_notes.append(raw)
         return ""
 
-    cleaned = EDITORIAL_NOTE_PATTERN.sub(_replace, text)
+    cleaned = EDITORIAL_NOTE_PATTERN.sub(_replace, repair_latex_control_chars(text))
     # Clean up redundant spaces and whitespace preceding punctuation
     cleaned = re.sub(r"[ \t]+", " ", cleaned)
     cleaned = re.sub(r"[ \t]+([.,;:!?])", r"\1", cleaned)

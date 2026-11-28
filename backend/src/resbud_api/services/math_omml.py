@@ -84,12 +84,23 @@ def clean_math_delimiters(raw_latex: str) -> str:
     return clean
 
 
+def repair_latex_control_chars(text: str) -> str:
+    """Repair common LaTeX commands corrupted when JSON decoders turn \\t, \\f, \\b, \\r into control chars."""
+    if not text:
+        return text
+    text = re.sub(r"\t(heta|au|imes|ext|op|riangle|ilde|an|anh|o)\b", r"\\t\1", text)
+    text = re.sub(r"\f(rac|orall)\b", r"\\f\1", text)
+    text = re.sub(r"\x08(eta|egin|inom|ar|oldsymbol)\b", r"\\b\1", text)
+    text = re.sub(r"\r(ho|ight|angle)\b", r"\\r\1", text)
+    return text
+
+
 def sanitize_latex_for_mathml(raw_latex: str) -> str:
     """Sanitize and normalize LaTeX math expressions for robust MathML parsing.
 
     Handles alignment tokens, matrix environments, common operatornames, and macros.
     """
-    clean = clean_math_delimiters(raw_latex)
+    clean = repair_latex_control_chars(clean_math_delimiters(raw_latex))
 
     # 1. Normalize alignment environments (align, aligned, gather, split, multline)
     # MathML converters fail on raw alignment ampersands (&, &=); transform to matrix structure

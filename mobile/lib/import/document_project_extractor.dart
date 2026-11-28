@@ -58,6 +58,7 @@ class DocumentProjectExtractor {
       for (final line in lines) {
         final trimmed = line.trim();
         if (trimmed.isNotEmpty &&
+            !trimmed.startsWith('===') &&
             !trimmed.startsWith('#') &&
             !trimmed.startsWith('-') &&
             !trimmed.startsWith('*') &&

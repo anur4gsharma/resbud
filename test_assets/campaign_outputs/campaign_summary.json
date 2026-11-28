@@ -1,0 +1,1302 @@
+[
+  {
+    "paper": "paper_1",
+    "title": "Smart Desk-Mounted Posture Monitoring and Personalized Advisory Using Human Pose Estimation",
+    "status": "PASSED",
+    "duration_s": 86.65,
+    "request_id": "8914399e-2e70-44ca-b4c2-f2e622bdcfb8",
+    "generation_id": "e6a6b165-b677-4421-b7cc-ffa7d213a5cf",
+    "template": "ieee_conference",
+    "layout": "two_column_academic",
+    "citation_style": "ieee",
+    "author_count": 5,
+    "metrics": {
+      "requested_word_count": 2500,
+      "actual_body_words": 2245,
+      "abstract_words": 198,
+      "actual_total_words": 2443,
+      "words_per_section": {
+        "introduction": 431,
+        "related_work": 350,
+        "methodology": 430,
+        "experimental_results": 390,
+        "discussion": 438,
+        "conclusion": 206
+      },
+      "section_count": 6,
+      "figure_count_in_paper": 3,
+      "figure_markers_in_text": 3,
+      "figure_mentions_in_text": 4,
+      "display_equations": 0,
+      "inline_equations": 8,
+      "bracket_citations": 7,
+      "apa_citations": 1,
+      "reference_count": 4,
+      "review_warnings": [
+        {
+          "code": "GENERAL_REVIEW",
+          "severity": "info",
+          "message": "Manuscript Completion: [COMPLETED]. Generated 2441 of 2500 requested words across 6 sections. Limitations: Monocular depth ambiguity at head yaw >35 deg, desk object occlusion, and reliance on synthetic pilot cohort data without clinical trial verification..",
+          "section_id": null
+        },
+        {
+          "code": "CLAIM_NEEDS_REVIEW",
+          "severity": "warning",
+          "message": "The draft contains a numeric value not found in supplied materials. Verify it before use.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "A reference may be incomplete. Verify its author, title, venue, year, and locator.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_mcallister2021] is missing publication title.; Reference [ref_mcallister2021] is missing author information.; Reference [ref_mcallister2021] is missing a valid publication year.; Reference [ref_mcallister2021] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_lugaresi2019] is missing publication title.; Reference [ref_lugaresi2019] is missing author information.; Reference [ref_lugaresi2019] is missing a valid publication year.; Reference [ref_lugaresi2019] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_bazarevsky2020] is missing publication title.; Reference [ref_bazarevsky2020] is missing author information.; Reference [ref_bazarevsky2020] is missing a valid publication year.; Reference [ref_bazarevsky2020] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_singh2022] is missing publication title.; Reference [ref_singh2022] is missing author information.; Reference [ref_singh2022] is missing a valid publication year.; Reference [ref_singh2022] is missing journal/conference venue.",
+          "section_id": null
+        }
+      ],
+      "meta": {
+        "provider_name": "gemini",
+        "model_name": "gemini-3.1-flash-lite",
+        "duration_ms": 85955,
+        "input_tokens": null,
+        "output_tokens": 3295,
+        "requested_words": 2500,
+        "generated_words": 2441,
+        "words_per_section": {
+          "introduction": 431,
+          "related_work": 350,
+          "methodology": 430,
+          "experimental_results": 390,
+          "discussion": 438,
+          "conclusion": 204
+        },
+        "completion_status": "completed",
+        "missing_sections": [],
+        "evidence_restrictions": [
+          "Monocular depth ambiguity at head yaw >35 deg, desk object occlusion, and reliance on synthetic pilot cohort data without clinical trial verification."
+        ]
+      }
+    },
+    "exports": {
+      "docx": {
+        "status_code": 200,
+        "duration_s": 2.39,
+        "bytes": 193117,
+        "request_id": "7ea25a40-a711-4adb-a83e-e7acd1a2e0d5",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_1/paper_1.docx",
+        "zip_valid": true,
+        "media_files": [
+          "word/media/image1.jpg",
+          "word/media/image2.jpg",
+          "word/media/image3.jpg"
+        ],
+        "omml_oMath": 6,
+        "omml_oMathPara": 0,
+        "omml_fractions": 0,
+        "omml_superscripts": 1,
+        "omml_subscripts": 6,
+        "tables": 3
+      },
+      "pdf": {
+        "status_code": 200,
+        "duration_s": 3.04,
+        "bytes": 265460,
+        "request_id": "d6ac2c22-09e7-4ac7-b9d4-06043158fd1b",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_1/paper_1.pdf",
+        "pdf_header_valid": true,
+        "pdf_pages": 5
+      },
+      "docx_single_col": {
+        "status_code": 200,
+        "duration_s": 2.58,
+        "bytes": 193117,
+        "request_id": "29dfe71e-5e86-4a53-a8b3-04ca6fa33fd5",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_1/paper_1_single_col.docx",
+        "zip_valid": true,
+        "media_files": [
+          "word/media/image1.jpg",
+          "word/media/image2.jpg",
+          "word/media/image3.jpg"
+        ],
+        "omml_oMath": 6,
+        "omml_oMathPara": 0,
+        "omml_fractions": 0,
+        "omml_superscripts": 1,
+        "omml_subscripts": 6,
+        "tables": 3
+      },
+      "pdf_single_col": {
+        "status_code": 200,
+        "duration_s": 2.65,
+        "bytes": 265460,
+        "request_id": "e3d29b7c-ab29-4cc5-ac20-eb5a9b1449d1",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_1/paper_1_single_col.pdf",
+        "pdf_header_valid": true,
+        "pdf_pages": 5
+      }
+    }
+  },
+  {
+    "paper": "paper_2",
+    "title": "A Controlled Evaluation of Sparse, Dense, and Hybrid Retrieval for Evidence-Grounded Question Answering",
+    "status": "PASSED",
+    "duration_s": 31.66,
+    "request_id": "285ec88b-fcb2-4686-9276-5b1c37251771",
+    "generation_id": "de025af3-abda-47e4-94ad-6c71c108fbe4",
+    "template": "ieee_conference",
+    "layout": "two_column_academic",
+    "citation_style": "ieee",
+    "author_count": 1,
+    "metrics": {
+      "requested_word_count": 2500,
+      "actual_body_words": 2381,
+      "abstract_words": 175,
+      "actual_total_words": 2556,
+      "words_per_section": {
+        "introduction": 447,
+        "related_work": 351,
+        "methodology": 454,
+        "results": 527,
+        "discussion": 419,
+        "conclusion": 183
+      },
+      "section_count": 6,
+      "figure_count_in_paper": 2,
+      "figure_markers_in_text": 2,
+      "figure_mentions_in_text": 3,
+      "display_equations": 1,
+      "inline_equations": 18,
+      "bracket_citations": 3,
+      "apa_citations": 5,
+      "reference_count": 4,
+      "review_warnings": [
+        {
+          "code": "GENERAL_REVIEW",
+          "severity": "info",
+          "message": "Manuscript Completion: [COMPLETED]. Generated 2541 of 2500 requested words across 6 sections. Limitations: Benchmark figures are explicitly synthetic; real-world noisy OCR documents and live traffic shifts are not measured..",
+          "section_id": null
+        },
+        {
+          "code": "CLAIM_NEEDS_REVIEW",
+          "severity": "warning",
+          "message": "The draft contains a numeric value not found in supplied materials. Verify it before use.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "A reference may be incomplete. Verify its author, title, venue, year, and locator.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_robertson2009] is missing publication title.; Reference [ref_robertson2009] is missing author information.; Reference [ref_robertson2009] is missing a valid publication year.; Reference [ref_robertson2009] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_karpukhin2020] is missing publication title.; Reference [ref_karpukhin2020] is missing author information.; Reference [ref_karpukhin2020] is missing a valid publication year.; Reference [ref_karpukhin2020] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_lewis2020] is missing publication title.; Reference [ref_lewis2020] is missing author information.; Reference [ref_lewis2020] is missing a valid publication year.; Reference [ref_lewis2020] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_cormack2009] is missing publication title.; Reference [ref_cormack2009] is missing author information.; Reference [ref_cormack2009] is missing a valid publication year.; Reference [ref_cormack2009] is missing journal/conference venue.",
+          "section_id": null
+        }
+      ],
+      "meta": {
+        "provider_name": "gemini",
+        "model_name": "gemini-3.1-flash-lite",
+        "duration_ms": 30835,
+        "input_tokens": null,
+        "output_tokens": 3430,
+        "requested_words": 2500,
+        "generated_words": 2541,
+        "words_per_section": {
+          "introduction": 447,
+          "related_work": 351,
+          "methodology": 452,
+          "results": 516,
+          "discussion": 419,
+          "conclusion": 181
+        },
+        "completion_status": "completed",
+        "missing_sections": [],
+        "evidence_restrictions": [
+          "Benchmark figures are explicitly synthetic; real-world noisy OCR documents and live traffic shifts are not measured."
+        ]
+      }
+    },
+    "exports": {
+      "docx": {
+        "status_code": 200,
+        "duration_s": 2.65,
+        "bytes": 160110,
+        "request_id": "4cb2382e-f5b7-4322-b19e-47d2dc529116",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_2/paper_2.docx",
+        "zip_valid": true,
+        "media_files": [
+          "word/media/image1.jpg",
+          "word/media/image2.jpg"
+        ],
+        "omml_oMath": 19,
+        "omml_oMathPara": 2,
+        "omml_fractions": 0,
+        "omml_superscripts": 2,
+        "omml_subscripts": 14,
+        "tables": 3
+      },
+      "pdf": {
+        "status_code": 200,
+        "duration_s": 4.96,
+        "bytes": 263329,
+        "request_id": "47f98ba0-a242-4e7a-bf0e-747105385f26",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_2/paper_2.pdf",
+        "pdf_header_valid": true,
+        "pdf_pages": 4
+      }
+    }
+  },
+  {
+    "paper": "paper_3",
+    "title": "An Evaluation of Local-First Persistence Architectures for Offline-Capable Mobile Applications",
+    "status": "PASSED",
+    "duration_s": 37.08,
+    "request_id": "9ff410bf-689f-43d5-9e5f-2a237e69e3fd",
+    "generation_id": "3ab8c936-633a-4d45-908f-9bdf381ecfee",
+    "template": "default",
+    "layout": "single_column",
+    "citation_style": "apa_7",
+    "author_count": 2,
+    "metrics": {
+      "requested_word_count": 2000,
+      "actual_body_words": 1874,
+      "abstract_words": 199,
+      "actual_total_words": 2073,
+      "words_per_section": {
+        "introduction": 293,
+        "related_work": 212,
+        "methodology": 479,
+        "results": 347,
+        "discussion": 390,
+        "conclusion": 153
+      },
+      "section_count": 6,
+      "figure_count_in_paper": 0,
+      "figure_markers_in_text": 0,
+      "figure_mentions_in_text": 0,
+      "display_equations": 2,
+      "inline_equations": 5,
+      "bracket_citations": 1,
+      "apa_citations": 2,
+      "reference_count": 3,
+      "review_warnings": [
+        {
+          "code": "GENERAL_REVIEW",
+          "severity": "info",
+          "message": "Manuscript Completion: [COMPLETED]. Generated 2051 of 2000 requested words across 6 sections. Limitations: Crash harness simulates process termination in test environments; multi-device CRDT synchronization and hardware flash-controller power loss are not evaluated..",
+          "section_id": null
+        },
+        {
+          "code": "CLAIM_NEEDS_REVIEW",
+          "severity": "warning",
+          "message": "The draft contains a numeric value not found in supplied materials. Verify it before use.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "A reference may be incomplete. Verify its author, title, venue, year, and locator.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [chis2021] is missing publication title.; Reference [chis2021] is missing author information.; Reference [chis2021] is missing a valid publication year.; Reference [chis2021] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [hipp2020] is missing publication title.; Reference [hipp2020] is missing author information.; Reference [hipp2020] is missing a valid publication year.; Reference [hipp2020] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [kleppmann2019] is missing publication title.; Reference [kleppmann2019] is missing author information.; Reference [kleppmann2019] is missing a valid publication year.; Reference [kleppmann2019] is missing journal/conference venue.",
+          "section_id": null
+        }
+      ],
+      "meta": {
+        "provider_name": "gemini",
+        "model_name": "gemini-3.1-flash-lite",
+        "duration_ms": 36177,
+        "input_tokens": null,
+        "output_tokens": 2768,
+        "requested_words": 2000,
+        "generated_words": 2051,
+        "words_per_section": {
+          "introduction": 293,
+          "related_work": 212,
+          "methodology": 475,
+          "results": 334,
+          "discussion": 387,
+          "conclusion": 151
+        },
+        "completion_status": "completed",
+        "missing_sections": [],
+        "evidence_restrictions": [
+          "Crash harness simulates process termination in test environments; multi-device CRDT synchronization and hardware flash-controller power loss are not evaluated."
+        ]
+      }
+    },
+    "exports": {
+      "docx": {
+        "status_code": 200,
+        "duration_s": 1.54,
+        "bytes": 44301,
+        "request_id": "d69621b0-6ced-4547-a190-58162d9c824a",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_3/paper_3.docx",
+        "zip_valid": true,
+        "media_files": [],
+        "omml_oMath": 7,
+        "omml_oMathPara": 4,
+        "omml_fractions": 1,
+        "omml_superscripts": 0,
+        "omml_subscripts": 6,
+        "tables": 3
+      },
+      "pdf": {
+        "status_code": 200,
+        "duration_s": 1.78,
+        "bytes": 38694,
+        "request_id": "adba7d48-8765-4988-8ddf-bf96f244e764",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_3/paper_3.pdf",
+        "pdf_header_valid": true,
+        "pdf_pages": 5
+      },
+      "docx_two_col": {
+        "status_code": 200,
+        "duration_s": 1.5,
+        "bytes": 45604,
+        "request_id": "5c26033a-13fa-4fd8-a7f1-5ebd8903756a",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_3/paper_3_two_col.docx",
+        "zip_valid": true,
+        "media_files": [],
+        "omml_oMath": 7,
+        "omml_oMathPara": 4,
+        "omml_fractions": 1,
+        "omml_superscripts": 0,
+        "omml_subscripts": 6,
+        "tables": 4
+      },
+      "pdf_two_col": {
+        "status_code": 200,
+        "duration_s": 1.94,
+        "bytes": 39299,
+        "request_id": "d8be9f55-9609-42ce-a271-44b2880d94f9",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_3/paper_3_two_col.pdf",
+        "pdf_header_valid": true,
+        "pdf_pages": 4
+      }
+    }
+  },
+  {
+    "paper": "paper_4",
+    "title": "Comparative Analysis of Classification Algorithms on Imbalanced Structured Datasets",
+    "status": "PASSED",
+    "duration_s": 20.55,
+    "request_id": "d9f42238-587c-4770-b137-0ac15d22db74",
+    "generation_id": "487fab8c-a5bd-466c-8de5-aec259ecceff",
+    "template": "ieee_conference",
+    "layout": "two_column_academic",
+    "citation_style": "ieee",
+    "author_count": 3,
+    "metrics": {
+      "requested_word_count": 2500,
+      "actual_body_words": 2327,
+      "abstract_words": 175,
+      "actual_total_words": 2502,
+      "words_per_section": {
+        "introduction": 400,
+        "related_work": 376,
+        "methodology": 470,
+        "results": 426,
+        "discussion": 463,
+        "conclusion": 192
+      },
+      "section_count": 6,
+      "figure_count_in_paper": 3,
+      "figure_markers_in_text": 3,
+      "figure_mentions_in_text": 6,
+      "display_equations": 6,
+      "inline_equations": 11,
+      "bracket_citations": 0,
+      "apa_citations": 13,
+      "reference_count": 5,
+      "review_warnings": [
+        {
+          "code": "GENERAL_REVIEW",
+          "severity": "info",
+          "message": "Manuscript Completion: [COMPLETED]. Generated 2472 of 2500 requested words across 6 sections. Limitations: Relies on synthetic tabular distributions without real-world label noise or temporal concept drift..",
+          "section_id": null
+        },
+        {
+          "code": "INPUT_CONFLICT",
+          "severity": "warning",
+          "message": "Supplied material gives different values for the same labeled fact. Review and resolve the conflict before submission.",
+          "section_id": null
+        },
+        {
+          "code": "CLAIM_NEEDS_REVIEW",
+          "severity": "warning",
+          "message": "The draft contains a numeric value not found in supplied materials. Verify it before use.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "A reference may be incomplete. Verify its author, title, venue, year, and locator.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "info",
+          "message": "Bibliographic reference [ref_cortes1995] 'C. Cortes and V. Vapnik, \"Support-vector networks,\" Machine ' is listed but never cited in manuscript text.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_breiman2001] is missing publication title.; Reference [ref_breiman2001] is missing author information.; Reference [ref_breiman2001] is missing a valid publication year.; Reference [ref_breiman2001] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_friedman2001] is missing publication title.; Reference [ref_friedman2001] is missing author information.; Reference [ref_friedman2001] is missing a valid publication year.; Reference [ref_friedman2001] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_he2009] is missing publication title.; Reference [ref_he2009] is missing author information.; Reference [ref_he2009] is missing a valid publication year.; Reference [ref_he2009] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_chawla2002] is missing publication title.; Reference [ref_chawla2002] is missing author information.; Reference [ref_chawla2002] is missing a valid publication year.; Reference [ref_chawla2002] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_cortes1995] is missing publication title.; Reference [ref_cortes1995] is missing author information.; Reference [ref_cortes1995] is missing a valid publication year.; Reference [ref_cortes1995] is missing journal/conference venue.",
+          "section_id": null
+        }
+      ],
+      "meta": {
+        "provider_name": "gemini",
+        "model_name": "gemini-3.1-flash-lite",
+        "duration_ms": 18342,
+        "input_tokens": null,
+        "output_tokens": 3337,
+        "requested_words": 2500,
+        "generated_words": 2472,
+        "words_per_section": {
+          "introduction": 400,
+          "related_work": 376,
+          "methodology": 459,
+          "results": 412,
+          "discussion": 460,
+          "conclusion": 190
+        },
+        "completion_status": "completed",
+        "missing_sections": [],
+        "evidence_restrictions": [
+          "Relies on synthetic tabular distributions without real-world label noise or temporal concept drift."
+        ]
+      }
+    },
+    "exports": {
+      "docx": {
+        "status_code": 200,
+        "duration_s": 3.31,
+        "bytes": 242347,
+        "request_id": "e610aca3-b865-4725-93a1-a8d22000d8dc",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_4/paper_4.docx",
+        "zip_valid": true,
+        "media_files": [
+          "word/media/image1.jpg",
+          "word/media/image2.jpg",
+          "word/media/image3.jpg"
+        ],
+        "omml_oMath": 17,
+        "omml_oMathPara": 12,
+        "omml_fractions": 5,
+        "omml_superscripts": 3,
+        "omml_subscripts": 14,
+        "tables": 8
+      },
+      "pdf": {
+        "status_code": 200,
+        "duration_s": 6.0,
+        "bytes": 377809,
+        "request_id": "23e311e9-a810-4c3f-bd73-1f7571072bc1",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_4/paper_4.pdf",
+        "pdf_header_valid": true,
+        "pdf_pages": 5
+      }
+    }
+  },
+  {
+    "paper": "paper_5",
+    "title": "Optimistic Concurrency Control and Fault Recovery in Asynchronous Job Processing Systems",
+    "status": "PASSED",
+    "duration_s": 42.25,
+    "request_id": "44d3b5f1-2398-4030-b820-5797b4ff32ef",
+    "generation_id": "6615edad-c281-4806-96fb-00a181c77bfc",
+    "template": "default",
+    "layout": "two_column_academic",
+    "citation_style": "ieee",
+    "author_count": 8,
+    "metrics": {
+      "requested_word_count": 3500,
+      "actual_body_words": 3190,
+      "abstract_words": 166,
+      "actual_total_words": 3356,
+      "words_per_section": {
+        "introduction": 518,
+        "related_work": 449,
+        "system_architecture": 427,
+        "methodology": 555,
+        "results": 443,
+        "discussion": 550,
+        "conclusion": 248
+      },
+      "section_count": 7,
+      "figure_count_in_paper": 2,
+      "figure_markers_in_text": 2,
+      "figure_mentions_in_text": 4,
+      "display_equations": 0,
+      "inline_equations": 30,
+      "bracket_citations": 3,
+      "apa_citations": 2,
+      "reference_count": 3,
+      "review_warnings": [
+        {
+          "code": "GENERAL_REVIEW",
+          "severity": "info",
+          "message": "Manuscript Completion: [COMPLETED]. Generated 3335 of 3500 requested words across 7 sections. Limitations: Assumes bounded clock skew (<50 ms) and crash-stop rather than Byzantine faults; evaluated on synthetic simulation traces..",
+          "section_id": null
+        },
+        {
+          "code": "CLAIM_NEEDS_REVIEW",
+          "severity": "warning",
+          "message": "The draft contains a numeric value not found in supplied materials. Verify it before use.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "A reference may be incomplete. Verify its author, title, venue, year, and locator.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_kung1981] is missing publication title.; Reference [ref_kung1981] is missing author information.; Reference [ref_kung1981] is missing a valid publication year.; Reference [ref_kung1981] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_gray1993] is missing publication title.; Reference [ref_gray1993] is missing author information.; Reference [ref_gray1993] is missing a valid publication year.; Reference [ref_gray1993] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_brooker2015] is missing publication title.; Reference [ref_brooker2015] is missing author information.; Reference [ref_brooker2015] is missing a valid publication year.; Reference [ref_brooker2015] is missing journal/conference venue.",
+          "section_id": null
+        }
+      ],
+      "meta": {
+        "provider_name": "gemini",
+        "model_name": "gemini-3.1-flash-lite",
+        "duration_ms": 41355,
+        "input_tokens": null,
+        "output_tokens": 4502,
+        "requested_words": 3500,
+        "generated_words": 3335,
+        "words_per_section": {
+          "introduction": 518,
+          "related_work": 446,
+          "system_architecture": 427,
+          "methodology": 555,
+          "results": 430,
+          "discussion": 547,
+          "conclusion": 246
+        },
+        "completion_status": "completed",
+        "missing_sections": [],
+        "evidence_restrictions": [
+          "Assumes bounded clock skew (<50 ms) and crash-stop rather than Byzantine faults; evaluated on synthetic simulation traces."
+        ]
+      }
+    },
+    "exports": {
+      "docx": {
+        "status_code": 200,
+        "duration_s": 3.01,
+        "bytes": 153446,
+        "request_id": "b9692620-fe6c-4f49-8328-1db5d29a1fdd",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_5/paper_5.docx",
+        "zip_valid": true,
+        "media_files": [
+          "word/media/image1.jpg",
+          "word/media/image2.jpg"
+        ],
+        "omml_oMath": 30,
+        "omml_oMathPara": 0,
+        "omml_fractions": 0,
+        "omml_superscripts": 4,
+        "omml_subscripts": 34,
+        "tables": 3
+      },
+      "pdf": {
+        "status_code": 200,
+        "duration_s": 7.05,
+        "bytes": 258851,
+        "request_id": "21e7fe77-6ab3-43ad-bf0e-26be1cdae9a8",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_5/paper_5.pdf",
+        "pdf_header_valid": true,
+        "pdf_pages": 6
+      }
+    }
+  },
+  {
+    "paper": "paper_6",
+    "title": "An Edge-Based Vision System for Real-Time Environmental Monitoring",
+    "status": "PASSED",
+    "duration_s": 12.54,
+    "request_id": "a558df8d-f75e-49c7-ba5e-9e4644e58da0",
+    "generation_id": "5d5e7011-2d45-482e-84eb-97c26e36909f",
+    "template": "default",
+    "layout": "single_column",
+    "citation_style": "user_supplied",
+    "author_count": 2,
+    "metrics": {
+      "requested_word_count": 1200,
+      "actual_body_words": 1152,
+      "abstract_words": 162,
+      "actual_total_words": 1314,
+      "words_per_section": {
+        "introduction": 254,
+        "methodology": 415,
+        "results": 189,
+        "limitations": 193,
+        "conclusion": 101
+      },
+      "section_count": 5,
+      "figure_count_in_paper": 0,
+      "figure_markers_in_text": 0,
+      "figure_mentions_in_text": 0,
+      "display_equations": 1,
+      "inline_equations": 2,
+      "bracket_citations": 0,
+      "apa_citations": 1,
+      "reference_count": 0,
+      "review_warnings": [
+        {
+          "code": "GENERAL_REVIEW",
+          "severity": "info",
+          "message": "Manuscript Completion: [COMPLETED]. Generated 1306 of 1200 requested words across 5 sections. Limitations: Experimental results not collected/provided (status: 'not_collected'). Results budget reallocated to Methodology and Theoretical Discussion to prevent hallucination..",
+          "section_id": null
+        },
+        {
+          "code": "MISSING_DATASET_DETAILS",
+          "severity": "warning",
+          "message": "Dataset or material details were marked unavailable. Confirm this status before submission.",
+          "section_id": "methodology"
+        },
+        {
+          "code": "MISSING_RESULTS",
+          "severity": "warning",
+          "message": "Results were not collected. Do not describe outcomes without measured results.",
+          "section_id": "results"
+        },
+        {
+          "code": "CITATION_NEEDED",
+          "severity": "warning",
+          "message": "No references were supplied. Add verified sources for claims that need citations.",
+          "section_id": "introduction"
+        },
+        {
+          "code": "CLAIM_NEEDS_REVIEW",
+          "severity": "warning",
+          "message": "The draft contains a numeric value not found in supplied materials. Verify it before use.",
+          "section_id": null
+        }
+      ],
+      "meta": {
+        "provider_name": "gemini",
+        "model_name": "gemini-3.1-flash-lite",
+        "duration_ms": 12173,
+        "input_tokens": null,
+        "output_tokens": 1763,
+        "requested_words": 1200,
+        "generated_words": 1306,
+        "words_per_section": {
+          "introduction": 254,
+          "methodology": 412,
+          "results": 186,
+          "limitations": 193,
+          "conclusion": 99
+        },
+        "completion_status": "completed",
+        "missing_sections": [
+          "methodology",
+          "results"
+        ],
+        "evidence_restrictions": [
+          "Experimental results not collected/provided (status: 'not_collected'). Results budget reallocated to Methodology and Theoretical Discussion to prevent hallucination.",
+          "Thermal throttling in sealed IP67 housings, low-light nocturnal degradation without IR illumination, and complete absence of field validation data."
+        ]
+      }
+    },
+    "exports": {
+      "docx": {
+        "status_code": 200,
+        "duration_s": 0.77,
+        "bytes": 41299,
+        "request_id": "0c1997e4-9922-47ad-8b31-4f2a32d430f7",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_6/paper_6.docx",
+        "zip_valid": true,
+        "media_files": [],
+        "omml_oMath": 3,
+        "omml_oMathPara": 2,
+        "omml_fractions": 1,
+        "omml_superscripts": 0,
+        "omml_subscripts": 0,
+        "tables": 1
+      },
+      "pdf": {
+        "status_code": 200,
+        "duration_s": 0.82,
+        "bytes": 16775,
+        "request_id": "b96f6280-c667-4933-b769-808cb770cd60",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_6/paper_6.pdf",
+        "pdf_header_valid": true,
+        "pdf_pages": 3
+      },
+      "docx_no_notes": {
+        "status_code": 200,
+        "duration_s": 1.66,
+        "bytes": 41299,
+        "request_id": "77f224e0-ef91-4675-b7d8-b0c5f0c94808",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_6/paper_6_no_notes.docx",
+        "zip_valid": true,
+        "media_files": [],
+        "omml_oMath": 3,
+        "omml_oMathPara": 2,
+        "omml_fractions": 1,
+        "omml_superscripts": 0,
+        "omml_subscripts": 0,
+        "tables": 1
+      },
+      "pdf_no_notes": {
+        "status_code": 200,
+        "duration_s": 0.72,
+        "bytes": 16775,
+        "request_id": "df45a0ac-0017-4a23-9398-342836f80afb",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_6/paper_6_no_notes.pdf",
+        "pdf_header_valid": true,
+        "pdf_pages": 3
+      }
+    }
+  },
+  {
+    "paper": "paper_7",
+    "title": "Architecture and Performance Evaluation of a Multimodal Edge Computing System",
+    "status": "PASSED",
+    "duration_s": 13.5,
+    "request_id": "9345e5bb-afbb-42e9-8795-e22ca0699cb9",
+    "generation_id": "fd922508-eb38-46ff-ac0d-593a0f6c57a2",
+    "template": "ieee_conference",
+    "layout": "two_column_academic",
+    "citation_style": "ieee",
+    "author_count": 2,
+    "metrics": {
+      "requested_word_count": 2000,
+      "actual_body_words": 1827,
+      "abstract_words": 178,
+      "actual_total_words": 2005,
+      "words_per_section": {
+        "introduction": 343,
+        "system_architecture": 286,
+        "methodology": 400,
+        "results": 313,
+        "discussion": 344,
+        "conclusion": 141
+      },
+      "section_count": 6,
+      "figure_count_in_paper": 6,
+      "figure_markers_in_text": 6,
+      "figure_mentions_in_text": 12,
+      "display_equations": 1,
+      "inline_equations": 11,
+      "bracket_citations": 3,
+      "apa_citations": 8,
+      "reference_count": 2,
+      "review_warnings": [
+        {
+          "code": "GENERAL_REVIEW",
+          "severity": "info",
+          "message": "Manuscript Completion: [COMPLETED]. Generated 1988 of 2000 requested words across 6 sections. Limitations: Benchmark curves reflect synthetic profiling rather than multi-month outdoor thermal stress testing..",
+          "section_id": null
+        },
+        {
+          "code": "CLAIM_NEEDS_REVIEW",
+          "severity": "warning",
+          "message": "The draft contains a numeric value not found in supplied materials. Verify it before use.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "A reference may be incomplete. Verify its author, title, venue, year, and locator.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_shi2016] is missing publication title.; Reference [ref_shi2016] is missing author information.; Reference [ref_shi2016] is missing a valid publication year.; Reference [ref_shi2016] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_jacob2018] is missing publication title.; Reference [ref_jacob2018] is missing author information.; Reference [ref_jacob2018] is missing a valid publication year.; Reference [ref_jacob2018] is missing journal/conference venue.",
+          "section_id": null
+        }
+      ],
+      "meta": {
+        "provider_name": "gemini",
+        "model_name": "gemini-3.1-flash-lite",
+        "duration_ms": 12568,
+        "input_tokens": null,
+        "output_tokens": 2683,
+        "requested_words": 2000,
+        "generated_words": 1988,
+        "words_per_section": {
+          "introduction": 343,
+          "system_architecture": 286,
+          "methodology": 398,
+          "results": 300,
+          "discussion": 344,
+          "conclusion": 139
+        },
+        "completion_status": "completed",
+        "missing_sections": [],
+        "evidence_restrictions": [
+          "Benchmark curves reflect synthetic profiling rather than multi-month outdoor thermal stress testing."
+        ]
+      }
+    },
+    "exports": {
+      "docx": {
+        "status_code": 200,
+        "duration_s": 4.38,
+        "bytes": 301268,
+        "request_id": "9fbc3b9e-878e-4d03-a7e7-8ff6849f7284",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_7/paper_7.docx",
+        "zip_valid": true,
+        "media_files": [
+          "word/media/image1.jpg",
+          "word/media/image2.jpg",
+          "word/media/image3.jpg",
+          "word/media/image4.jpg",
+          "word/media/image5.jpg",
+          "word/media/image6.jpg"
+        ],
+        "omml_oMath": 12,
+        "omml_oMathPara": 2,
+        "omml_fractions": 1,
+        "omml_superscripts": 0,
+        "omml_subscripts": 2,
+        "tables": 3
+      },
+      "pdf": {
+        "status_code": 200,
+        "duration_s": 4.51,
+        "bytes": 461596,
+        "request_id": "75a425c3-086b-4303-b229-d611a2b1b7a1",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_7/paper_7.pdf",
+        "pdf_header_valid": true,
+        "pdf_pages": 5
+      }
+    }
+  },
+  {
+    "paper": "paper_8",
+    "title": "Design and Evaluation of an AI-Assisted Academic Document Processing System",
+    "status": "PASSED",
+    "duration_s": 20.95,
+    "request_id": "8d9c7260-62f1-4bb6-861e-0116e6fcabae",
+    "generation_id": "853711c1-be17-411d-9c4c-c2e80bd0e429",
+    "template": "ieee_conference",
+    "layout": "two_column_academic",
+    "citation_style": "ieee",
+    "author_count": 4,
+    "metrics": {
+      "requested_word_count": 3000,
+      "actual_body_words": 2643,
+      "abstract_words": 166,
+      "actual_total_words": 2809,
+      "words_per_section": {
+        "introduction": 407,
+        "related_work": 406,
+        "methodology": 519,
+        "results": 447,
+        "discussion": 581,
+        "conclusion": 283
+      },
+      "section_count": 6,
+      "figure_count_in_paper": 2,
+      "figure_markers_in_text": 2,
+      "figure_mentions_in_text": 4,
+      "display_equations": 1,
+      "inline_equations": 17,
+      "bracket_citations": 8,
+      "apa_citations": 4,
+      "reference_count": 20,
+      "review_warnings": [
+        {
+          "code": "GENERAL_REVIEW",
+          "severity": "info",
+          "message": "Manuscript Completion: [COMPLETED]. Generated 2791 of 3000 requested words across 6 sections. Limitations: Scanned image-only PDFs without embedded text streams require external OCR; cross-source conflict detection uses regex-labeled fact patterns..",
+          "section_id": null
+        },
+        {
+          "code": "INPUT_CONFLICT",
+          "severity": "warning",
+          "message": "Supplied material gives different values for the same labeled fact. Review and resolve the conflict before submission.",
+          "section_id": null
+        },
+        {
+          "code": "CLAIM_NEEDS_REVIEW",
+          "severity": "warning",
+          "message": "The draft contains a numeric value not found in supplied materials. Verify it before use.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "A reference may be incomplete. Verify its author, title, venue, year, and locator.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "info",
+          "message": "Bibliographic reference [ref_05] 'A. Researcher5 and B. Coauthor5, \"Document structure extract' is listed but never cited in manuscript text.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "info",
+          "message": "Bibliographic reference [ref_06] 'A. Researcher6 and B. Coauthor6, \"Document structure extract' is listed but never cited in manuscript text.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "info",
+          "message": "Bibliographic reference [ref_07] 'A. Researcher7 and B. Coauthor7, \"Document structure extract' is listed but never cited in manuscript text.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "info",
+          "message": "Bibliographic reference [ref_08] 'A. Researcher8 and B. Coauthor8, \"Document structure extract' is listed but never cited in manuscript text.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "info",
+          "message": "Bibliographic reference [ref_09] 'A. Researcher9 and B. Coauthor9, \"Document structure extract' is listed but never cited in manuscript text.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "info",
+          "message": "Bibliographic reference [ref_10] 'A. Researcher10 and B. Coauthor10, \"Document structure extra' is listed but never cited in manuscript text.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "info",
+          "message": "Bibliographic reference [ref_11] 'A. Researcher11 and B. Coauthor11, \"Document structure extra' is listed but never cited in manuscript text.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "info",
+          "message": "Bibliographic reference [ref_12] 'A. Researcher12 and B. Coauthor12, \"Document structure extra' is listed but never cited in manuscript text.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "info",
+          "message": "Bibliographic reference [ref_13] 'A. Researcher13 and B. Coauthor13, \"Document structure extra' is listed but never cited in manuscript text.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "info",
+          "message": "Bibliographic reference [ref_14] 'A. Researcher14 and B. Coauthor14, \"Document structure extra' is listed but never cited in manuscript text.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "info",
+          "message": "Bibliographic reference [ref_15] 'A. Researcher15 and B. Coauthor15, \"Document structure extra' is listed but never cited in manuscript text.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "info",
+          "message": "Bibliographic reference [ref_16] 'A. Researcher16 and B. Coauthor16, \"Document structure extra' is listed but never cited in manuscript text.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "info",
+          "message": "Bibliographic reference [ref_17] 'A. Researcher17 and B. Coauthor17, \"Document structure extra' is listed but never cited in manuscript text.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "info",
+          "message": "Bibliographic reference [ref_18] 'A. Researcher18 and B. Coauthor18, \"Document structure extra' is listed but never cited in manuscript text.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "info",
+          "message": "Bibliographic reference [ref_19] 'C. Author19, \"PDF table parsing survey,\" ACM Comput. Surv., ' is listed but never cited in manuscript text.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "info",
+          "message": "Bibliographic reference [ref_20] 'A. Researcher1 and B. Coauthor1, \"Document structure extract' is listed but never cited in manuscript text.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_01] is missing publication title.; Reference [ref_01] is missing author information.; Reference [ref_01] is missing a valid publication year.; Reference [ref_01] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_02] is missing publication title.; Reference [ref_02] is missing author information.; Reference [ref_02] is missing a valid publication year.; Reference [ref_02] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_03] is missing publication title.; Reference [ref_03] is missing author information.; Reference [ref_03] is missing a valid publication year.; Reference [ref_03] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_04] is missing publication title.; Reference [ref_04] is missing author information.; Reference [ref_04] is missing a valid publication year.; Reference [ref_04] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_05] is missing publication title.; Reference [ref_05] is missing author information.; Reference [ref_05] is missing a valid publication year.; Reference [ref_05] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_06] is missing publication title.; Reference [ref_06] is missing author information.; Reference [ref_06] is missing a valid publication year.; Reference [ref_06] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_07] is missing publication title.; Reference [ref_07] is missing author information.; Reference [ref_07] is missing a valid publication year.; Reference [ref_07] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_08] is missing publication title.; Reference [ref_08] is missing author information.; Reference [ref_08] is missing a valid publication year.; Reference [ref_08] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_09] is missing publication title.; Reference [ref_09] is missing author information.; Reference [ref_09] is missing a valid publication year.; Reference [ref_09] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_10] is missing publication title.; Reference [ref_10] is missing author information.; Reference [ref_10] is missing a valid publication year.; Reference [ref_10] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_11] is missing publication title.; Reference [ref_11] is missing author information.; Reference [ref_11] is missing a valid publication year.; Reference [ref_11] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_12] is missing publication title.; Reference [ref_12] is missing author information.; Reference [ref_12] is missing a valid publication year.; Reference [ref_12] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_13] is missing publication title.; Reference [ref_13] is missing author information.; Reference [ref_13] is missing a valid publication year.; Reference [ref_13] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_14] is missing publication title.; Reference [ref_14] is missing author information.; Reference [ref_14] is missing a valid publication year.; Reference [ref_14] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_15] is missing publication title.; Reference [ref_15] is missing author information.; Reference [ref_15] is missing a valid publication year.; Reference [ref_15] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_16] is missing publication title.; Reference [ref_16] is missing author information.; Reference [ref_16] is missing a valid publication year.; Reference [ref_16] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_17] is missing publication title.; Reference [ref_17] is missing author information.; Reference [ref_17] is missing a valid publication year.; Reference [ref_17] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_18] is missing publication title.; Reference [ref_18] is missing author information.; Reference [ref_18] is missing a valid publication year.; Reference [ref_18] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_19] is missing publication title.; Reference [ref_19] is missing author information.; Reference [ref_19] is missing a valid publication year.; Reference [ref_19] is missing journal/conference venue.",
+          "section_id": null
+        },
+        {
+          "code": "REFERENCE_INCOMPLETE",
+          "severity": "warning",
+          "message": "Reference [ref_20] is missing publication title.; Reference [ref_20] is missing author information.; Reference [ref_20] is missing a valid publication year.; Reference [ref_20] is missing journal/conference venue.",
+          "section_id": null
+        }
+      ],
+      "meta": {
+        "provider_name": "gemini",
+        "model_name": "gemini-3.1-flash-lite",
+        "duration_ms": 20296,
+        "input_tokens": null,
+        "output_tokens": 3767,
+        "requested_words": 3000,
+        "generated_words": 2791,
+        "words_per_section": {
+          "introduction": 407,
+          "related_work": 406,
+          "methodology": 517,
+          "results": 435,
+          "discussion": 579,
+          "conclusion": 281
+        },
+        "completion_status": "completed",
+        "missing_sections": [],
+        "evidence_restrictions": [
+          "Scanned image-only PDFs without embedded text streams require external OCR; cross-source conflict detection uses regex-labeled fact patterns."
+        ]
+      }
+    },
+    "exports": {
+      "docx": {
+        "status_code": 200,
+        "duration_s": 2.27,
+        "bytes": 151488,
+        "request_id": "8f9f36cc-da95-43eb-a8e2-1d16dc021b79",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_8/paper_8.docx",
+        "zip_valid": true,
+        "media_files": [
+          "word/media/image1.jpg",
+          "word/media/image2.jpg"
+        ],
+        "omml_oMath": 18,
+        "omml_oMathPara": 2,
+        "omml_fractions": 0,
+        "omml_superscripts": 0,
+        "omml_subscripts": 36,
+        "tables": 4
+      },
+      "pdf": {
+        "status_code": 200,
+        "duration_s": 4.01,
+        "bytes": 229239,
+        "request_id": "85407586-5a61-42ec-b3a4-80b8605c21dd",
+        "path": "/home/anur4gsharma/college/CP/FODS/test_assets/campaign_outputs/paper_8/paper_8.pdf",
+        "pdf_header_valid": true,
+        "pdf_pages": 5
+      }
+    }
+  }
+]

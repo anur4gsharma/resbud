@@ -25,9 +25,12 @@ from pypdf import PdfReader
 
 from resbud_api.domain.models import (
     PaperDraft,
+    PaperPreferences,
     PaperSection,
+    ProjectContext,
     ReferenceInput,
 )
+from resbud_api.providers.base import ResearchBrief
 from resbud_api.services.docx_export import export_paper_docx
 from resbud_api.services.pdf_export import export_paper_pdf
 from resbud_api.services.reference_engine import (
@@ -632,3 +635,56 @@ def test_bibliographic_resolver_authoritative_resolution() -> None:
     assert openalex_ref.doi == "10.1038/s41586-019-1666-5"
     assert openalex_ref.provenance == "openalex"
     assert openalex_ref.verification_status == "verified"
+
+
+def test_raw_text_citation_suppresses_false_incomplete_warning_and_preserves_apa7() -> None:
+    """DEF-007: Complete raw citation text must not emit false incomplete warnings and APA 7th stays author-year."""
+    raw_ref = ReferenceInput(
+        id="ref_1",
+        text="Robertson, S., & Zaragoza, H. (2009). The Probabilistic Relevance Framework: BM25 and Beyond. Foundations and Trends in Information Retrieval.",
+    )
+    warnings = validate_reference_metadata(raw_ref)
+    assert not any("incomplete" in w.lower() for w in warnings), warnings
+
+    paper = PaperDraft(
+        schema_version=1,
+        title="APA 7th Citation Preservation",
+        abstract="Abstract.",
+        keywords=["retrieval"],
+        sections=[
+            PaperSection(
+                id="sec_rw",
+                heading="Related Work",
+                content="Prior probabilistic formulations (Robertson, 2009) established term saturation [ref_1].",
+                state="draft",
+            ),
+        ],
+        references=[raw_ref],
+        review_warnings=[],
+    )
+    brief = ResearchBrief(
+        project=ProjectContext(
+            title="APA 7th Citation Preservation",
+            research_field="Information Retrieval",
+            research_question="How are APA 7th author-year citations preserved?",
+            objectives=["Verify APA 7th formatting."],
+            claimed_contribution="Author-year citation fidelity.",
+            methodology_status="not_available",
+            dataset_or_materials_status="not_available",
+            results_status="not_collected",
+            limitations_status="not_identified",
+        ),
+        source_draft="",
+        references=(raw_ref,),
+        preferences=PaperPreferences(
+            target_word_count=2000,
+            desired_sections=["related_work"],
+            citation_style="apa_7",
+        ),
+    )
+    updated, out_warnings = process_manuscript_citations_and_bibliography(
+        paper, brief=brief
+    )
+    assert "(Robertson, 2009)" in updated.sections[0].content
+    assert "[1]" not in updated.sections[0].content
+    assert not any(w.code == "REFERENCE_INCOMPLETE" for w in out_warnings)

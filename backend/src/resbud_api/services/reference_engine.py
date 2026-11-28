@@ -345,9 +345,28 @@ def validate_reference_metadata(ref: ReferenceInput) -> list[str]:
     """Validate reference metadata completeness and check for invalid or missing attributes.
 
     Never fabricates values; returns descriptive warnings for incomplete metadata.
+    When only raw `ref.text` is supplied (all structured fields omitted), inspects `ref.text`
+    for year, author/title cues, and placeholder markers so complete plain-text citations do not
+    trigger false-positive missing-field spam.
     """
     warnings: list[str] = []
     pub_type: PublicationType = ref.publication_type or "journal_article"
+
+    has_any_structured = bool(
+        (ref.title and ref.title.strip())
+        or (ref.authors and len(ref.authors) > 0)
+        or ref.year
+        or (ref.venue and ref.venue.strip())
+    )
+    if not has_any_structured and ref.text and ref.text.strip():
+        raw = ref.text.strip()
+        if re.search(r"\b(?:TBD|TODO|placeholder|citation needed)\b", raw, re.IGNORECASE):
+            warnings.append(f"Reference [{ref.id}] contains placeholder citation text.")
+        elif len(raw) < 20 or not re.search(r"\b(19\d{2}|20\d{2})\b", raw):
+            warnings.append(f"Reference [{ref.id}] is missing a valid publication year or full bibliographic details.")
+        if ref.doi and not normalize_doi(ref.doi):
+            warnings.append(f"Reference [{ref.id}] has an invalid DOI format: '{ref.doi}'.")
+        return warnings
 
     if not ref.title or not ref.title.strip():
         warnings.append(f"Reference [{ref.id}] is missing publication title.")
@@ -516,6 +535,12 @@ def process_manuscript_citations_and_bibliography(
     """
     review_warnings: list[ReviewWarning] = []
     original_references = list(paper.references)
+    citation_style = (
+        getattr(brief.preferences, "citation_style", "ieee")
+        if brief and hasattr(brief, "preferences")
+        else "ieee"
+    )
+    is_apa = citation_style == "apa_7"
 
     # Build reference lookup map by ID and by author/year signature
     ref_by_id: dict[str, ReferenceInput] = {r.id: r for r in original_references}
@@ -525,6 +550,11 @@ def process_manuscript_citations_and_bibliography(
             for auth in r.authors:
                 surname = auth.strip().split()[-1].lower()
                 ref_by_author_year[f"{surname}_{r.year}"] = r
+        elif r.text:
+            yr_m = re.search(r"\b(19\d{2}|20\d{2})\b", r.text)
+            auth_m = re.match(r"^(?:\[\d+\]\s*)?([A-Z][A-Za-z\-]+)", r.text.strip())
+            if yr_m and auth_m:
+                ref_by_author_year[f"{auth_m.group(1).lower()}_{yr_m.group(1)}"] = r
 
     # Also map existing numeric citations [1], [2] to references by initial index
     ref_by_num_str: dict[str, ReferenceInput] = {
@@ -653,6 +683,39 @@ def process_manuscript_citations_and_bibliography(
     for sec in body_sections:
         content = sec.content
 
+        if is_apa:
+            # In APA 7th mode, preserve author-date citations and convert [ref_id] / [N] to (Author, Year) if possible
+            def replace_bracket_to_apa(m: re.Match[str]) -> str:
+                raw_inside = m.group(1).strip()
+                if raw_inside.lower().startswith(("fig", "table")):
+                    return m.group(0)
+                sub_toks = [t.strip() for t in re.split(r"[,;]", raw_inside) if t.strip()]
+                apa_parts: list[str] = []
+                for t in sub_toks:
+                    matched = ref_by_id.get(t) or ref_by_num_str.get(t)
+                    if matched is not None:
+                        yr = matched.year
+                        if not yr and matched.text:
+                            ym = re.search(r"\b(19\d{2}|20\d{2})\b", matched.text)
+                            yr = int(ym.group(1)) if ym else None
+                        first_auth = None
+                        if matched.authors:
+                            first_auth = matched.authors[0].split()[-1]
+                        elif matched.text:
+                            am = re.match(r"^(?:\[\d+\]\s*)?([A-Z][A-Za-z\-]+)", matched.text.strip())
+                            if am:
+                                first_auth = am.group(1)
+                        if first_auth and yr:
+                            et_al = " et al." if (matched.authors and len(matched.authors) > 2) or "et al." in matched.text else ""
+                            apa_parts.append(f"{first_auth}{et_al}, {yr}")
+                if apa_parts:
+                    return f"({'; '.join(apa_parts)})"
+                return m.group(0)
+
+            content = CITATION_BRACKET_PATTERN.sub(replace_bracket_to_apa, content)
+            updated_sections.append(sec.model_copy(update={"content": content}))
+            continue
+
         # 1. Replace author-date citations with [N]
         def replace_author_date(m: re.Match[str]) -> str:
             auth_grp = m.group(1).strip()
@@ -743,7 +806,13 @@ def process_manuscript_citations_and_bibliography(
         has_ref_section = True
 
     if has_ref_section:
-        ref_entries = [format_ieee_reference(ref, ref.citation_number) for ref in final_references]
+        if is_apa:
+            ref_entries = [
+                re.sub(r"^\[\d+\]\s*", "", ref.text.strip())
+                for ref in sorted(final_references, key=lambda r: r.text.lower())
+            ]
+        else:
+            ref_entries = [format_ieee_reference(ref, ref.citation_number) for ref in final_references]
         references_content = "\n\n".join(ref_entries)
         references_section = PaperSection(
             id="references",

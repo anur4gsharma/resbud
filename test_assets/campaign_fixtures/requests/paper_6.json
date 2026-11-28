@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "project": {
+    "title": "An Edge-Based Vision System for Real-Time Environmental Monitoring",
+    "research_field": "Embedded Vision and Environmental Sensing",
+    "research_question": "How can a solar-powered edge vision node perform low-bandwidth environmental anomaly detection without continuous cloud video streaming?",
+    "objectives": [
+      "Specify an IP67 solar-powered Jetson Orin Nano hardware architecture",
+      "Define a 60-day multi-station data collection and annotation protocol",
+      "Establish an INT8 model evaluation plan comparing YOLOv8n and MobileNetV3-SSD"
+    ],
+    "claimed_contribution": "A field-ready hardware and evaluation protocol for autonomous edge environmental monitoring prior to empirical deployment.",
+    "methodology_status": "provided",
+    "methodology": "Proposed Jetson Orin Nano + IMX219 CSI camera solar node running TensorRT INT8 YOLOv8n vs MobileNetV3-SSD with LoRaWAN alert telemetry and 60-day planned field capture.",
+    "dataset_or_materials_status": "not_available",
+    "results_status": "not_collected",
+    "limitations_status": "provided",
+    "limitations": "Thermal throttling in sealed IP67 housings, low-light nocturnal degradation without IR illumination, and complete absence of field validation data."
+  },
+  "source_draft": "# An Edge-Based Vision System for Real-Time Environmental Monitoring\n\n## Research Background\nRemote watershed and riparian zones require low-power continuous monitoring for illegal dumping, turbidity anomalies, and invasive vegetation growth without reliable cellular backhaul.\n\n## Proposed Hardware & Software Design\nThe proposed sensor node pairs a solar-charged 12V LiFePO4 battery pack with an NVIDIA Jetson Orin Nano 8GB module, an IMX219 CSI camera inside an IP67 enclosure, and a LoRaWAN telemetry radio.\nWe propose comparing YOLOv8n and MobileNetV3-SSD quantized to INT8 via TensorRT for on-device frame filtering before transmitting metadata summaries.\n\n## Data Collection Plan\nField deployment is planned across three riparian stations for 60 days using 5-minute interval captures annotated by two domain specialists.\n\n## Experimental Status\nNo field deployment has occurred yet. No benchmark images, precision/recall figures, power draw measurements, or detection results have been collected.\n\n## Known Limitations\nThermal throttling inside sealed IP67 enclosures during summer noon peaks and nighttime illumination constraints without active IR strobes.",
+  "references": [],
+  "preferences": {
+    "target_word_count": 1200,
+    "desired_sections": [
+      "introduction",
+      "methodology",
+      "results",
+      "limitations",
+      "conclusion"
+    ],
+    "citation_style": "user_supplied",
+    "page_layout": "single_column",
+    "document_template": "default",
+    "authors": [
+      {
+        "id": "a1",
+        "name": "Dr. Maya Deshmukh",
+        "order": 1,
+        "affiliation_ids": [
+          "aff_env"
+        ],
+        "email": "maya.d@ecotech.edu",
+        "is_corresponding": true
+      },
+      {
+        "id": "a2",
+        "name": "Noah Bennett",
+        "order": 2,
+        "affiliation_ids": [
+          "aff_env"
+        ],
+        "is_corresponding": false
+      }
+    ],
+    "affiliations": [
+      {
+        "id": "aff_env",
+        "department": "Environmental Computing Lab",
+        "institution": "Cascade State University",
+        "city": "Portland",
+        "state": "OR",
+        "country": "USA"
+      }
+    ],
+    "figures": null,
+    "include_review_notes_appendix": true
+  }
+}

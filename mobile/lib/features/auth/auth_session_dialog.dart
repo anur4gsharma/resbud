@@ -96,6 +96,7 @@ class _AuthSessionDialogState extends State<AuthSessionDialog> {
     final info = widget.authManager.tokenInfo;
     final hasToken = widget.authManager.hasToken;
     final isExpired = info?.isExpired ?? false;
+    final isMalformed = widget.authManager.isMalformed;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -178,7 +179,7 @@ class _AuthSessionDialogState extends State<AuthSessionDialog> {
             const SizedBox(height: 8),
             if (hasToken)
               Card(
-                color: isExpired
+                color: (isExpired || isMalformed)
                     ? Colors.red.shade50
                     : Colors.green.shade50,
                 elevation: 0,
@@ -187,8 +188,8 @@ class _AuthSessionDialogState extends State<AuthSessionDialog> {
                   child: Row(
                     children: [
                       Icon(
-                        isExpired ? Icons.warning_amber : Icons.check_circle_outline,
-                        color: isExpired ? Colors.red.shade800 : Colors.green.shade800,
+                        (isExpired || isMalformed) ? Icons.warning_amber : Icons.check_circle_outline,
+                        color: (isExpired || isMalformed) ? Colors.red.shade800 : Colors.green.shade800,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -196,10 +197,12 @@ class _AuthSessionDialogState extends State<AuthSessionDialog> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              isExpired ? 'Session Expired' : 'Session Active',
+                              isMalformed
+                                  ? 'Invalid / Truncated Token'
+                                  : (isExpired ? 'Session Expired' : 'Session Active'),
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: isExpired ? Colors.red.shade900 : Colors.green.shade900,
+                                color: (isExpired || isMalformed) ? Colors.red.shade900 : Colors.green.shade900,
                               ),
                             ),
                             if (info?.subject != null)

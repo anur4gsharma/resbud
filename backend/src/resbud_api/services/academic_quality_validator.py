@@ -219,6 +219,18 @@ def evaluate_integrity(paper: PaperDraft, brief: ResearchBrief) -> QualityDimens
     details: dict[str, Any] = {}
 
     # 1. Numerical & Evidence Fidelity (40 pts)
+    ref_texts = [
+        part
+        for r in brief.references
+        for part in (
+            r.text,
+            r.raw_text,
+            r.title,
+            r.venue,
+            str(r.year) if r.year is not None else None,
+        )
+        if part
+    ]
     input_text = " ".join(
         filter(
             None,
@@ -229,6 +241,7 @@ def evaluate_integrity(paper: PaperDraft, brief: ResearchBrief) -> QualityDimens
                 brief.project.methodology,
                 brief.project.dataset_or_materials,
                 brief.source_draft,
+                *ref_texts,
             ),
         )
     )

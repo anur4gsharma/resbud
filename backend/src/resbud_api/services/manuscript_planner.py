@@ -114,29 +114,39 @@ def _clean_academic_phrase(text: str, fallback: str) -> str:
     return cleaned if cleaned else fallback
 
 
+def _lowercase_clause_start(text: str) -> str:
+    """Lowercase leading sentence article/word when embedding inside a prose clause."""
+    if not text:
+        return text
+    if len(text) >= 2 and text[0].isupper() and text[1].islower():
+        return text[0].lower() + text[1:]
+    return text
+
+
 def _synthesize_abstract(brief: ResearchBrief, target_words: int) -> str:
     title = _normalize_title(brief)
     field = brief.project.research_field or "scientific inquiry"
-    question = _clean_academic_phrase(
+    raw_question = _clean_academic_phrase(
         brief.project.research_question,
         f"the comparative trade-offs in {title.lower()}",
-    )
-    contribution = _clean_academic_phrase(
+    ).rstrip("?.! ")
+    question = _lowercase_clause_start(raw_question)
+    raw_contribution = _clean_academic_phrase(
         brief.project.claimed_contribution,
         "a controlled comparative evaluation and reproducible benchmark architecture",
-    )
-    method = brief.project.methodology or "a rigorous empirical comparison"
-    limitations = (
-        brief.project.limitations or "specific boundary constraints and domain assumptions"
+    ).rstrip(". ")
+    contribution = _lowercase_clause_start(raw_contribution)
+    method = _lowercase_clause_start((brief.project.methodology or "a rigorous empirical comparison").strip().rstrip(". "))
+    limitations = _lowercase_clause_start(
+        (brief.project.limitations or "specific boundary constraints and domain assumptions").strip().rstrip(". ")
     )
 
     has_results = brief.project.results_status == "provided" and bool(
         brief.project.results and brief.project.results.strip()
     )
     if has_results and brief.project.results:
-        findings_clause = (
-            f"Empirical findings demonstrate that {brief.project.results.strip().lower()}."
-        )
+        clean_res = _lowercase_clause_start(brief.project.results.strip().rstrip(". "))
+        findings_clause = f"Empirical findings indicate that {clean_res}."
     else:
         findings_clause = (
             "Although empirical benchmarking experiments remain proposed without collected evaluation data, "
@@ -144,11 +154,11 @@ def _synthesize_abstract(brief: ResearchBrief, target_words: int) -> str:
         )
 
     abstract = (
-        f"This study investigates {question} within the context of {field}. Addressing key challenges in "
-        f"{title.lower()}, we present {contribution}. Through {method.lower()}, we examine operational behavior, "
+        f"This study investigates whether {question} within the context of {field}. Addressing key challenges in "
+        f"{title.lower()}, we present {contribution}. Through {method}, we examine operational behavior, "
         f"systematic failure modes, and statistical indicators under controlled experimental conditions. {findings_clause} "
-        f"While {limitations.lower()} present specific boundary conditions for deployment, these results "
-        f"provide verifiable insights and establish foundational guidance for subsequent methodological refinement and reproducible scientific deployment."
+        f"Although {limitations} introduce boundary conditions for deployment, these findings "
+        f"provide verifiable insights and foundational guidance for subsequent methodological refinement and reproducible scientific deployment."
     )
     return abstract
 
@@ -239,7 +249,7 @@ def create_manuscript_plan(
                 allocated_words=alloc_words,
                 subsections=subsections,
                 available_evidence=evidence,
-                relevant_references=ref_ids[:4],
+                relevant_references=ref_ids,
                 key_arguments=[
                     f"Rigorously develop {plan.heading.split('. ')[-1]} in accordance with academic standards.",
                     "Ground all empirical arguments in the provided source documentation.",

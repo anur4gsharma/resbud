@@ -41,6 +41,7 @@ from resbud_api.services.chart_generator import render_academic_chart_from_spec
 from resbud_api.services.image_processor import decode_image_source, process_image_for_document
 from resbud_api.services.math_omml import (
     insert_omml_into_paragraph,
+    repair_latex_control_chars,
 )
 from resbud_api.templates.ieee_conference import (
     format_ieee_heading_2,
@@ -314,10 +315,36 @@ def clean_post_equation_prose(text: str) -> str:
     cleaned = text.strip()
     if not cleaned or cleaned in (".", ",", ";", ":", "!", "?"):
         return ""
-    cleaned = re.sub(r"^[,\s;]+", "", cleaned).strip()
+    stripped_period = cleaned.startswith(".")
+    cleaned = re.sub(r"^[.,;:\s]+", "", cleaned).strip()
     if not cleaned or cleaned in (".", ",", ";", ":", "!", "?"):
         return ""
+    if stripped_period and len(cleaned) >= 2 and cleaned[0].islower():
+        cleaned = cleaned[0].upper() + cleaned[1:]
     return cleaned
+
+
+def _strip_post_equation_punctuation(blocks: list[MarkdownBlock]) -> list[MarkdownBlock]:
+    """Strip leading sentence-punctuation artifacts in paragraphs immediately after EquationBlockNode."""
+    cleaned_blocks: list[MarkdownBlock] = []
+    for blk in blocks:
+        if (
+            cleaned_blocks
+            and isinstance(cleaned_blocks[-1], EquationBlockNode)
+            and isinstance(blk, ParagraphBlock)
+            and blk.spans
+        ):
+            first_span = blk.spans[0]
+            if first_span.kind == "text":
+                had_period = first_span.content.lstrip().startswith(".")
+                stripped = re.sub(r"^[.,;:\s]+", "", first_span.content)
+                if had_period and len(stripped) >= 2 and stripped[0].islower():
+                    stripped = stripped[0].upper() + stripped[1:]
+                first_span.content = stripped
+                if not first_span.content and len(blk.spans) == 1:
+                    continue
+        cleaned_blocks.append(blk)
+    return cleaned_blocks
 
 
 def is_big_equation(m: re.Match[str], full_text: str) -> bool:
@@ -413,7 +440,7 @@ def extract_equation_blocks_from_paragraph(text: str) -> list[MarkdownBlock]:
         if cleaned_post:
             blocks.append(ParagraphBlock(spans=parse_inline_spans(cleaned_post)))
 
-    return blocks
+    return _strip_post_equation_punctuation(blocks)
 
 
 def parse_inline_spans(text: str) -> list[InlineSpan]:
@@ -553,8 +580,39 @@ def split_long_paragraphs(text: str, max_chars: int = 800) -> str:
     return "\n\n".join(new_paras)
 
 
+def _repair_json_math_escapes(text: str) -> str:
+    """Repair common LaTeX commands corrupted when JSON decoders turn \\t, \\f, \\b, \\r into control chars."""
+    return repair_latex_control_chars(text)
+
+
+def _split_inline_headings(text: str) -> str:
+    """Separate inline Markdown subheadings (e.g. '...prose. ### Heading Next sentence...') onto their own blocks."""
+    # Move mid-paragraph ### / #### markers onto a new paragraph block
+    res = re.sub(r"(?<=[^\n#])\s+(#{2,4}\s+)", r"\n\n\1", text)
+    lines = res.split("\n")
+    out_lines: list[str] = []
+    sentence_starter = re.compile(
+        r"^(.{8,75}?)\s+((?:The|This|We|To|Upon|Each|Our|In|A|An|For|Given|When|As|By|Here|All|Both|Such|These|Those|Although|However|Furthermore|Specifically|Additionally)\s+[a-zA-Z].*)$"
+    )
+    for line in lines:
+        m_h = re.match(r"^(#{2,4})\s+(.+)$", line.strip())
+        if m_h and len(m_h.group(2)) > 90:
+            hashes = m_h.group(1)
+            body = m_h.group(2).strip()
+            m_split = sentence_starter.match(body)
+            if m_split:
+                out_lines.append(f"{hashes} {m_split.group(1).strip()}")
+                out_lines.append("")
+                out_lines.append(m_split.group(2).strip())
+                continue
+        out_lines.append(line)
+    return "\n".join(out_lines)
+
+
 def normalize_markdown_content(content: str) -> str:
     """Normalize markdown content before block parsing:
+    - Repairs unescaped LaTeX control characters.
+    - Separates inline ### subheadings onto dedicated heading lines.
     - Normalizes embedded and collapsed markdown tables.
     - Isolates embedded figures onto their own block lines.
     - Splits monolithic paragraph walls into readable academic paragraphs.
@@ -562,8 +620,12 @@ def normalize_markdown_content(content: str) -> str:
     if not content:
         return ""
 
+    # 0. Repair accidental control chars in math and separate inline subheadings
+    normalized = _repair_json_math_escapes(content)
+    normalized = _split_inline_headings(normalized)
+
     # 1. Normalize markdown tables
-    normalized = normalize_markdown_tables(content)
+    normalized = normalize_markdown_tables(normalized)
 
     # 2. Isolate embedded markdown figures onto their own lines if wrapped in prose
     normalized = re.sub(
@@ -789,7 +851,7 @@ def parse_markdown_blocks(content: str) -> list[MarkdownBlock]:
             else:
                 blocks.extend(extract_equation_blocks_from_paragraph(para_text))
 
-    return blocks
+    return _strip_post_equation_punctuation(blocks)
 
 
 # --- DOCX Rendering Support ---
@@ -1008,15 +1070,19 @@ def _render_numbered_equation_to_docx(
         )
         return
 
-    # IEEE 2-column: column width is 3.5 in -> Math cell: 3.0 in, Number cell: 0.5 in
+    # IEEE 2-column: column width is 3.5 in -> Math cell: 3.0 in, Number cell: 0.45 in
     # Single column: column width is 6.5 in -> Math cell: 5.8 in, Number cell: 0.7 in
     col_math_in = 3.0 if two_column else 5.8
-    col_num_in = 0.5 if two_column else 0.7
+    col_num_in = 0.45 if two_column else 0.7
+    total_twips = int((col_math_in + col_num_in) * 1440)
 
     tbl = document.add_table(rows=1, cols=2)
+    tbl.autofit = False
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
 
     tblPr = tbl._tbl.tblPr
+    tblPr.append(parse_xml(f'<w:tblW {nsdecls("w")} w:w="{total_twips}" w:type="dxa"/>'))
+    tblPr.append(parse_xml(f'<w:tblLayout {nsdecls("w")} w:type="fixed"/>'))
     tblBorders = parse_xml(
         f"<w:tblBorders {nsdecls('w')}>"
         '<w:top w:val="none"/>'
@@ -1045,6 +1111,8 @@ def _render_numbered_equation_to_docx(
 
     tcPr_math = cell_math._tc.get_or_add_tcPr()
     tcPr_num = cell_num._tc.get_or_add_tcPr()
+    tcPr_math.append(parse_xml(f'<w:tcW {nsdecls("w")} w:w="{int(col_math_in * 1440)}" w:type="dxa"/>'))
+    tcPr_num.append(parse_xml(f'<w:tcW {nsdecls("w")} w:w="{int(col_num_in * 1440)}" w:type="dxa"/>'))
     tcPr_math.append(parse_xml(f'<w:vAlign {nsdecls("w")} w:val="center"/>'))
     tcPr_num.append(parse_xml(f'<w:vAlign {nsdecls("w")} w:val="center"/>'))
 
@@ -1131,6 +1199,30 @@ def _ensure_runs_font(
         run.font.size = Pt(size_pt)
 
 
+def _compute_proportional_col_widths(
+    all_rows: list[list[str]], num_cols: int, total_width: float
+) -> list[float]:
+    """Allocate table column widths proportionally to content/header length with sensible minimums."""
+    if num_cols <= 0:
+        return []
+    weights = [1.0] * num_cols
+    for c_idx in range(num_cols):
+        max_token = 4
+        for r_idx, row in enumerate(all_rows):
+            if c_idx < len(row):
+                txt = row[c_idx].strip()
+                # Header words & longest word determine wrap pressure
+                longest_word = max((len(w) for w in txt.split()), default=1)
+                cap = min(len(txt), 18) if r_idx == 0 else min(len(txt), 14)
+                max_token = max(max_token, longest_word, cap)
+        weights[c_idx] = float(max_token)
+    total_w = sum(weights) or float(num_cols)
+    min_col = total_width * (0.12 if num_cols >= 4 else 0.18)
+    raw = [max(min_col, total_width * (w / total_w)) for w in weights]
+    scale = total_width / sum(raw)
+    return [w * scale for w in raw]
+
+
 def _render_table_to_docx(
     document: Any,
     headers: list[str],
@@ -1144,21 +1236,35 @@ def _render_table_to_docx(
         num_cols = max(len(r) for r in all_rows)
         table = document.add_table(rows=len(all_rows), cols=num_cols)
         table.style = "Table Grid"
+        table.autofit = False
         table.alignment = WD_TABLE_ALIGNMENT.CENTER
-        col_w = Inches(max_width_in / max(num_cols, 1))
+
+        total_twips = int(max_width_in * 1440)
+        tblPr = table._tbl.tblPr
+        tblPr.append(parse_xml(f'<w:tblW {nsdecls("w")} w:w="{total_twips}" w:type="dxa"/>'))
+        tblPr.append(parse_xml(f'<w:tblLayout {nsdecls("w")} w:type="fixed"/>'))
+
+        col_widths_in = _compute_proportional_col_widths(all_rows, num_cols, max_width_in)
+        eff_font_pt = min(font_size_pt, 7.5) if (max_width_in < 4.0 and num_cols >= 5) else font_size_pt
+
         for r_idx, row in enumerate(all_rows):
             for c_idx, cell_text in enumerate(row):
                 if c_idx < num_cols:
                     cell = table.cell(r_idx, c_idx)
                     cell.text = cell_text
-                    cell.width = col_w
+                    cw_in = col_widths_in[c_idx]
+                    cell.width = Inches(cw_in)
+                    tcPr = cell._tc.get_or_add_tcPr()
+                    tcPr.append(
+                        parse_xml(f'<w:tcW {nsdecls("w")} w:w="{int(cw_in * 1440)}" w:type="dxa"/>')
+                    )
                     for p in cell.paragraphs:
                         p.paragraph_format.space_before = Pt(2)
                         p.paragraph_format.space_after = Pt(2)
                         p.paragraph_format.line_spacing = 1.05
                         for r in p.runs:
                             r.font.name = font_name
-                            r.font.size = Pt(font_size_pt)
+                            r.font.size = Pt(eff_font_pt)
                             r.font.color.rgb = RGBColor(0, 0, 0)
                             if r_idx == 0:
                                 r.font.bold = True
@@ -1676,24 +1782,37 @@ def _render_table_to_pdf(
 ) -> None:
     try:
         all_rows = [headers] + rows
+        num_cols = max(len(r) for r in all_rows)
+        col_widths = _compute_proportional_col_widths(all_rows, num_cols, max_width)
+        base_cell_style = styles["TableCell"]
+        cell_style = (
+            ParagraphStyle(
+                "CompactTableCell",
+                parent=base_cell_style,
+                fontSize=max(6.8, base_cell_style.fontSize - 1.0),
+                leading=max(8.5, base_cell_style.leading - 1.0),
+            )
+            if (max_width < 300.0 and num_cols >= 5)
+            else base_cell_style
+        )
         data = [
             [
                 Paragraph(
                     f"<b>{html.escape(cell)}</b>" if r_idx == 0 else html.escape(cell),
-                    styles["TableCell"],
+                    cell_style,
                 )
                 for cell in row
             ]
             for r_idx, row in enumerate(all_rows)
         ]
-        num_cols = max(len(r) for r in all_rows)
-        col_w = max_width / max(num_cols, 1)
-        t = Table(data, colWidths=[col_w] * num_cols, hAlign="CENTER")
+        t = Table(data, colWidths=col_widths, hAlign="CENTER")
         t.setStyle(
             TableStyle(
                 [
                     ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
                     ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F0F0F0")),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 3),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 3),
                     ("TOPPADDING", (0, 0), (-1, -1), 3),
                     ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
                 ]

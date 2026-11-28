@@ -1,0 +1,19 @@
+# Design and Evaluation of an AI-Assisted Academic Document Processing System
+
+## Research Field
+Document Engineering and Applied Artificial Intelligence
+
+## Problem Statement
+Academic authors draft manuscripts from heterogeneous sources including plain-text lab notes, Word documents, PDFs, and visual figures. Naive concatenation duplicates content and hides conflicting measurements across files.
+
+## Dataset and Evaluation (Note A)
+dataset size: 1200 documents across 4 academic templates.
+accuracy: 91.4% section boundary F1 on mixed bundles.
+Latency: 1.8 seconds average extraction time per multi-document dossier.
+
+## Equations
+We score structural alignment between extracted segments $s_i$ and target schema sections $t_j$ using cosine TF-IDF similarity and penalty weight $\lambda = 0.25$:
+$$J(s_i, t_j) = \text{sim}(s_i, t_j) - \lambda \cdot \text{conflict}(s_i, t_j)$$
+
+## Limitations
+Scanned image-only PDFs without embedded text layers cannot be parsed by pure stream decoders without optical character recognition (OCR).

@@ -1,0 +1,43 @@
+# A Controlled Evaluation of Sparse, Dense, and Hybrid Retrieval for Evidence-Grounded Question Answering
+
+## Research Field
+Information Retrieval and Retrieval-Augmented Generation (RAG)
+
+## Problem Statement
+Evidence-grounded question answering systems suffer from retrieval blind spots: lexical BM25 fails on semantic paraphrases while dense bi-encoder retrieval underperforms on rare entities, exact identifiers, and numeric constraints. We evaluate whether Reciprocal Rank Fusion (RRF) combining sparse BM25 and dense bi-encoder retrieval improves answer grounding on controlled QA benchmarks.
+
+## Objectives
+- Implement a reproducible retrieval harness comparing BM25, dense bi-encoder, and Hybrid-RRF pipelines over an identical corpus snapshot.
+- Formalize ranking evaluation metrics (MRR@10, nDCG@10, Recall@20) and statistical paired significance tests.
+- Quantify retrieval latency and grounding fidelity using clearly labelled synthetic benchmark splits.
+
+## Methodology
+Given a document corpus $C = \{d_1, \dots, d_N\}$ and query $q$, sparse scoring computes BM25 with parameters $k_1 = 1.5$ and $b = 0.75$:
+$$\text{BM25}(q, d) = \sum_{t \in q} \text{IDF}(t) \cdot \frac{f(t, d) \cdot (k_1 + 1)}{f(t, d) + k_1 \cdot (1 - b + b \cdot \frac{|d|}{\text{avgdl}})}$$
+Dense scoring projects queries and passages into $\mathbb{R}^{768}$ via normalized bi-encoder embeddings $E_q(q)$ and $E_d(d)$ with cosine similarity $s_{\text{dense}}(q, d) = \langle E_q(q), E_d(d) \rangle$.
+Hybrid retrieval merges the top-$k=50$ candidate lists via Reciprocal Rank Fusion with smoothing constant $k_{\text{rrf}} = 60$:
+$$\text{RRF}(d) = \sum_{m \in \{\text{BM25}, \text{Dense}\}} \frac{1}{k_{\text{rrf}} + r_m(d)}$$
+Retrieval effectiveness is measured via Mean Reciprocal Rank ($\text{MRR}@10$), Normalized Discounted Cumulative Gain ($\text{nDCG}@10$), and Recall@$20$.
+
+## Corpus and Experimental Setup (Synthetic Benchmark)
+Notice: The following benchmark numbers are explicitly SYNTHETIC test values constructed for controlled QA pipeline evaluation.
+Corpus specification: 12,000 synthetic technical passages segmented into 256-token windows with 32-token overlap; 300 synthetic multi-hop and entity-dense queries.
+Hardware: Single NVIDIA L4 24GB GPU, FAISS IndexFlatIP for dense vectors, Lucene BM25 index.
+
+## Results (Synthetic Benchmark)
+| Method | MRR@10 | nDCG@10 | Recall@20 | Mean Latency (ms) |
+|---|---|---|---|---|
+| BM25 (k1=1.5, b=0.75) | 0.612 | 0.584 | 0.745 | 11.4 |
+| Dense Bi-Encoder (768-d) | 0.678 | 0.651 | 0.810 | 24.8 |
+| Hybrid-RRF (k_rrf=60) | 0.744 | 0.721 | 0.876 | 37.9 |
+
+On synthetic entity-heavy queries, Hybrid-RRF achieved +13.2% Recall@20 over BM25 and +6.6% over Dense retrieval (paired bootstrap $p < 0.01$).
+
+## Limitations
+All evaluated scores in this fixture are synthetic benchmark figures; real-world domain shift, noisy OCR corpora, and dynamic index updates are not yet empirically measured on live user traffic.
+
+## References
+[1] S. Robertson and H. Zaragoza, "The Probabilistic Relevance Framework: BM25 and Beyond," Foundations and Trends in Information Retrieval, vol. 3, no. 4, pp. 333-389, 2009.
+[2] V. Karpukhin et al., "Dense Passage Retrieval for Open-Domain Question Answering," in Proc. EMNLP, 2020, pp. 6769-6781.
+[3] G. V. Cormack, C. L. A. Clarke, and S. Buettcher, "Reciprocal Rank Fusion Outperforms Condorcet and Individual Rank Learning Methods," in Proc. ACM SIGIR, 2009, pp. 758-759.
+[4] P. Lewis et al., "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks," in Adv. Neural Inf. Process. Syst. (NeurIPS), vol. 33, 2020, pp. 9459-9474.

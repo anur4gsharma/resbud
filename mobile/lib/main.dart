@@ -652,7 +652,7 @@ class _ProjectListPageState extends State<ProjectListPage>
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    for (final fmt in ['All', 'IEEE Conference', 'Nature', 'ACM Standard', 'Academic Standard'])
+                    for (final fmt in ['All', 'IEEE Conference', 'Academic Standard', 'Nature'])
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
                         child: FilterChip(
@@ -826,49 +826,56 @@ class _ProjectListPageState extends State<ProjectListPage>
           children: [
             // Top tag row
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: Colors.teal.withAlpha(25),
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: Colors.teal.withAlpha(60)),
-                  ),
-                  child: Text(
-                    m.paperFormat,
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.teal),
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.teal.withAlpha(25),
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: Colors.teal.withAlpha(60)),
+                        ),
+                        child: Text(
+                          m.paperFormat,
+                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.teal),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.blue.withAlpha(20),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          m.citationStyle,
+                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.blue),
+                        ),
+                      ),
+                      Text(
+                        'v${m.versionNumber}',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey.shade600),
+                      ),
+                      if (m.isUnfinishedDraft)
+                        const ResbudStatusBadge(
+                          label: 'Unfinished draft',
+                          type: ResbudStatusType.unsaved,
+                          icon: Icons.pending_outlined,
+                        )
+                      else
+                        const ResbudStatusBadge(
+                          label: 'Saved',
+                          type: ResbudStatusType.saved,
+                          icon: Icons.check_circle_outline,
+                        ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: Colors.blue.withAlpha(20),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    m.citationStyle,
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.blue),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'v${m.versionNumber}',
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey.shade600),
-                ),
-                const Spacer(),
-                if (m.isUnfinishedDraft)
-                  const ResbudStatusBadge(
-                    label: 'Unfinished draft',
-                    type: ResbudStatusType.unsaved,
-                    icon: Icons.pending_outlined,
-                  )
-                else
-                  const ResbudStatusBadge(
-                    label: 'Saved',
-                    type: ResbudStatusType.saved,
-                    icon: Icons.check_circle_outline,
-                  ),
                 PopupMenuButton<String>(
                   key: ValueKey('paper-menu-${m.id}'),
                   tooltip: 'Manuscript options',
@@ -1344,7 +1351,33 @@ class _ProjectListPageState extends State<ProjectListPage>
   }
 
   Future<void> _exportManuscriptPdf(SavedManuscript manuscript) async {
-    _openManuscript(manuscript, PaperWorkspaceMode.pdf);
+    if (_isExporting) return;
+    setState(() => _isExporting = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Exporting PDF...')),
+    );
+    try {
+      final draft = PaperDraftPayload.fromJson(manuscript.rawPaper);
+      final response = await widget.exportApi.exportPdf(draft);
+      final filename = '${manuscript.paperTitle.replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_')}.pdf';
+      final savedPath = await widget.fileSaver.savePdf(
+        bytes: response.bytes,
+        suggestedFilename: response.suggestedFilename.isNotEmpty ? response.suggestedFilename : filename,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Exported PDF: $savedPath')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to export PDF: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
+    }
   }
 
   Widget _buildOnboardingGuide(ThemeData theme) => Card(
@@ -1469,7 +1502,7 @@ class _ProjectListPageState extends State<ProjectListPage>
 
   Future<void> _openProjectPaper(LocalProject project, PaperWorkspaceMode mode) async {
     final version = await widget.repository.getCurrentPaperVersion(project.id) ??
-        (await widget.repository.listPaperVersions(project.id)).firstOrNull;
+        (await widget.repository.listPaperVersions(project.id)).lastOrNull;
     if (!mounted || version == null) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(

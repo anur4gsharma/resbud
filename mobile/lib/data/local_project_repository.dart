@@ -156,6 +156,9 @@ class SavedManuscript {
   static String formatTemplateLabel(String? template) {
     if (template == null || template.trim().isEmpty) return 'Academic Standard';
     final lower = template.toLowerCase();
+    if (lower == 'default' || lower == 'academic_standard' || lower == 'standard') {
+      return 'Academic Standard';
+    }
     if (lower.contains('ieee')) return 'IEEE Conference';
     if (lower.contains('nature')) return 'Nature';
     if (lower.contains('acm')) return 'ACM Standard';
@@ -167,7 +170,8 @@ class SavedManuscript {
     if (style == null || style.trim().isEmpty) return 'IEEE';
     final lower = style.toLowerCase();
     if (lower == 'ieee') return 'IEEE';
-    if (lower == 'apa') return 'APA';
+    if (lower == 'apa' || lower == 'apa_7') return 'APA 7th';
+    if (lower == 'user_supplied') return 'User Supplied';
     if (lower == 'acm') return 'ACM';
     if (lower == 'nature') return 'Nature';
     if (lower == 'harvard') return 'Harvard';
@@ -182,6 +186,9 @@ class SavedManuscript {
     final projectContext = Map<String, Object?>.from(
       jsonDecode(row['project_context_json']! as String) as Map,
     );
+    final prefs = projectContext['preferences'] is Map
+        ? Map<String, Object?>.from(projectContext['preferences'] as Map)
+        : const <String, Object?>{};
     final projectTitle = row['project_title']! as String;
     final paperTitleRaw = (rawPaper['title'] as String?)?.trim();
     final paperTitle = (paperTitleRaw != null && paperTitleRaw.isNotEmpty)
@@ -189,15 +196,19 @@ class SavedManuscript {
         : projectTitle;
 
     final templateRaw = (rawPaper['document_template'] ??
+        prefs['document_template'] ??
         projectContext['paper_template']) as String?;
-    final citationStyleRaw = (rawPaper['citation_style'] ??
+    final citationStyleRaw = (prefs['citation_style'] ??
+        rawPaper['citation_style'] ??
         projectContext['citation_style']) as String?;
 
     final authorsList = (rawPaper['authors'] as List?) ??
+        (prefs['authors'] as List?) ??
         (projectContext['authors'] as List?);
     final sectionsList = rawPaper['sections'] as List?;
     final referencesList = rawPaper['references'] as List?;
     final figuresList = (rawPaper['figures'] as List?) ??
+        (prefs['figures'] as List?) ??
         (projectContext['figures'] as List?);
 
     final abstractRaw = (rawPaper['abstract_text'] as String?) ??
@@ -210,8 +221,10 @@ class SavedManuscript {
             jsonDecode(row['metadata_json']! as String) as Map,
           );
 
+    final missingSecs = metadataRaw?['missing_sections'];
+    final hasMissingSections = missingSecs is List && missingSecs.isNotEmpty;
     final isPartial = metadataRaw?['completion_status'] == 'partial' ||
-        metadataRaw?['missing_sections'] != null ||
+        hasMissingSections ||
         (sectionsList == null || sectionsList.isEmpty);
 
     final currentPaperVerId = row['current_paper_version_id'] as String?;

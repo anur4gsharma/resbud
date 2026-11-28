@@ -73,7 +73,8 @@ class AuthSessionManager extends ChangeNotifier {
   String? get token => _token;
   ParsedTokenInfo? get tokenInfo => _tokenInfo;
   bool get hasToken => _token != null && _token!.isNotEmpty;
-  bool get isValid => hasToken && (_tokenInfo == null || !_tokenInfo!.isExpired);
+  bool get isMalformed => hasToken && _tokenInfo == null;
+  bool get isValid => hasToken && _tokenInfo != null && !_tokenInfo!.isExpired;
 
   /// Load persisted session token on startup.
   Future<void> initialize() async {

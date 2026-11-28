@@ -392,22 +392,38 @@ class SourceDocumentImporter {
 
     while (cursor < len - 10) {
       var streamIdx = -1;
-      for (var i = cursor; i <= len - 6; i++) {
+      for (var i = cursor; i <= len - 7; i++) {
         if (bytes[i] == streamToken[0] &&
             bytes[i + 1] == streamToken[1] &&
             bytes[i + 2] == streamToken[2] &&
             bytes[i + 3] == streamToken[3] &&
             bytes[i + 4] == streamToken[4] &&
             bytes[i + 5] == streamToken[5]) {
-          streamIdx = i;
-          break;
+          final prevOk = i == 0 ||
+              bytes[i - 1] == 10 ||
+              bytes[i - 1] == 13 ||
+              bytes[i - 1] == 32 ||
+              bytes[i - 1] == 62; // '>' from '>>'
+          final nextByte = bytes[i + 6];
+          final nextOk = nextByte == 10 || nextByte == 13;
+          if (prevOk && nextOk) {
+            streamIdx = i;
+            break;
+          }
         }
       }
       if (streamIdx == -1) break;
 
-      final dictStart = streamIdx > 200 ? streamIdx - 200 : 0;
+      final dictStart = streamIdx > 300 ? streamIdx - 300 : 0;
       final dictStr = String.fromCharCodes(bytes.sublist(dictStart, streamIdx));
       final isFlate = dictStr.contains('/FlateDecode');
+      final isAscii85 = dictStr.contains('/ASCII85Decode');
+      final isNonTextObject = dictStr.contains('/Subtype /Image') ||
+          dictStr.contains('/Subtype/Image') ||
+          dictStr.contains('/FontFile') ||
+          dictStr.contains('/ObjStm') ||
+          dictStr.contains('/XRef') ||
+          dictStr.contains('/DCTDecode');
 
       var dataStart = streamIdx + 6;
       if (dataStart < len && bytes[dataStart] == 13) dataStart++;
@@ -439,8 +455,11 @@ class SourceDocumentImporter {
         dataEnd--;
       }
 
-      if (dataEnd > dataStart) {
-        final streamBytes = bytes.sublist(dataStart, dataEnd);
+      if (!isNonTextObject && dataEnd > dataStart) {
+        List<int> streamBytes = bytes.sublist(dataStart, dataEnd);
+        if (isAscii85) {
+          streamBytes = _decodeAscii85(streamBytes);
+        }
         List<int>? decompressed;
         if (isFlate) {
           try {
@@ -471,13 +490,86 @@ class SourceDocumentImporter {
     return buffer.toString();
   }
 
+  List<int> _decodeAscii85(List<int> input) {
+    final out = <int>[];
+    var tuple = 0;
+    var count = 0;
+    for (var i = 0; i < input.length; i++) {
+      final ch = input[i];
+      if (ch == 126 && i + 1 < input.length && input[i + 1] == 62) {
+        // '~>' end-of-data marker
+        break;
+      }
+      if (ch == 32 || ch == 10 || ch == 13 || ch == 9 || ch == 12) {
+        continue;
+      }
+      if (ch == 122 && count == 0) {
+        // 'z' shorthand for four zero bytes
+        out.addAll(const [0, 0, 0, 0]);
+        continue;
+      }
+      if (ch < 33 || ch > 117) {
+        continue;
+      }
+      tuple = tuple * 85 + (ch - 33);
+      count++;
+      if (count == 5) {
+        out.add((tuple >> 24) & 0xFF);
+        out.add((tuple >> 16) & 0xFF);
+        out.add((tuple >> 8) & 0xFF);
+        out.add(tuple & 0xFF);
+        tuple = 0;
+        count = 0;
+      }
+    }
+    if (count > 1) {
+      for (var j = count; j < 5; j++) {
+        tuple = tuple * 85 + 84;
+      }
+      for (var j = 0; j < count - 1; j++) {
+        out.add((tuple >> (24 - j * 8)) & 0xFF);
+      }
+    }
+    return out;
+  }
+
   String _parsePdfStreamText(List<int> bytes) {
     final out = StringBuffer();
     final len = bytes.length;
+    var inTextBlock = false;
     var i = 0;
 
+    bool isPdfTokenAt(int idx, int a, int b) {
+      if (idx + 1 >= len) return false;
+      if (bytes[idx] != a || bytes[idx + 1] != b) return false;
+      final prevOk = idx == 0 ||
+          bytes[idx - 1] == 10 ||
+          bytes[idx - 1] == 13 ||
+          bytes[idx - 1] == 32 ||
+          bytes[idx - 1] == 9;
+      final nextOk = idx + 2 >= len ||
+          bytes[idx + 2] == 10 ||
+          bytes[idx + 2] == 13 ||
+          bytes[idx + 2] == 32 ||
+          bytes[idx + 2] == 9;
+      return prevOk && nextOk;
+    }
+
     while (i < len) {
-      if (bytes[i] == 40) { // '('
+      if (!inTextBlock && isPdfTokenAt(i, 66, 84)) { // 'BT'
+        inTextBlock = true;
+        i += 2;
+        continue;
+      }
+      if (inTextBlock && isPdfTokenAt(i, 69, 84)) { // 'ET'
+        inTextBlock = false;
+        if (out.isNotEmpty && !out.toString().endsWith('\n')) {
+          out.write('\n');
+        }
+        i += 2;
+        continue;
+      }
+      if (inTextBlock && bytes[i] == 40) { // '(' inside BT..ET text block
         i++;
         final strBuf = StringBuffer();
         var depth = 1;
