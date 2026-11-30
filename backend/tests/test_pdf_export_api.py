@@ -442,3 +442,41 @@ def test_pdf_export_with_placement_metadata_and_diverse_formats() -> None:
     assert "Figure 1: Full Width System Architecture" in text_two_col
     assert "Figure 2: Column Width Apparatus" in text_two_col
     assert "Figure 3: WebP Empirical Chart" in text_two_col
+
+
+def test_pdf_academic_font_registration_and_times_new_roman() -> None:
+    """Verify that ReportLab academic fonts prioritize TrueType Times New Roman and exports cleanly."""
+    from resbud_api.services.markdown_renderer import setup_reportlab_academic_fonts
+    from reportlab.pdfbase import pdfmetrics
+
+    font_family = setup_reportlab_academic_fonts()
+    assert font_family in ("AcademicSerif", "Times-Roman")
+
+    # If AcademicSerif is registered, verify its underlying font face
+    if font_family == "AcademicSerif":
+        f = pdfmetrics.getFont("AcademicSerif")
+        face_file = getattr(getattr(f, "face", None), "filename", "")
+        # Should be a TrueType serif font (e.g., Times New Roman or Liberation Serif)
+        assert any(candidate in face_file.lower() for candidate in ["times", "serif", "liberation", "roman"])
+
+    # Export a test paper with title, H1, H2, H3
+    paper = copy.deepcopy(PAPER)
+    paper["sections"][0]["content"] = (
+        "Preliminary discussion paragraph.\n\n"
+        "### Section Level Two Heading\n\n"
+        "Discussion in subsection.\n\n"
+        "#### Section Level Three Heading\n\n"
+        "Further details."
+    )
+
+    for layout in ["single_column", "two_column_academic"]:
+        paper["page_layout"] = layout
+        response = _request(_app(), paper)
+        assert response.status_code == 200
+        assert response.content.startswith(b"%PDF-")
+        reader = pypdf.PdfReader(BytesIO(response.content))
+        text = "\n".join(page.extract_text() or "" for page in reader.pages)
+        assert "Example Study" in text
+        assert "Section Level Two Heading" in text
+        assert "Section Level Three Heading" in text
+

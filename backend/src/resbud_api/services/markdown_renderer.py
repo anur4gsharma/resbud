@@ -24,8 +24,8 @@ import matplotlib
 import matplotlib.pyplot as plt
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.oxml import parse_xml
-from docx.oxml.ns import nsdecls
+from docx.oxml import OxmlElement, parse_xml
+from docx.oxml.ns import nsdecls, qn
 from docx.shared import Inches, Pt, RGBColor
 from PIL import Image as PILImage
 from PIL import ImageFile
@@ -1172,7 +1172,8 @@ def _render_spans_to_docx_paragraph(
             continue
 
         run = paragraph.add_run(span.content)
-        run.font.name = "Consolas" if span.kind == "code" else font_name
+        span_font = "Consolas" if span.kind == "code" else font_name
+        run.font.name = span_font
         code_size = max(8.0, size_pt - 1.0)
         run.font.size = Pt(code_size) if span.kind == "code" else Pt(size_pt)
         run.font.color.rgb = pure_black
@@ -1181,6 +1182,32 @@ def _render_spans_to_docx_paragraph(
             run.font.bold = True
         if span.kind in ("italic", "bold_italic") or force_italic:
             run.font.italic = True
+        _apply_font_to_run(run, span_font)
+
+
+def _apply_font_to_rPr(rPr: Any, font_name: str) -> None:
+    """Explicitly assign Unicode font to w:rFonts and remove Office Theme overrides."""
+    if rPr is None:
+        return
+    rFonts = rPr.find(qn("w:rFonts"))
+    if rFonts is None:
+        rFonts = OxmlElement("w:rFonts")
+        rPr.append(rFonts)
+    # Remove theme font overrides so Word does not substitute Calibri/Aptos from Office Theme
+    for key in list(rFonts.attrib.keys()):
+        if "Theme" in key or "theme" in key:
+            del rFonts.attrib[key]
+    rFonts.set(qn("w:ascii"), font_name)
+    rFonts.set(qn("w:hAnsi"), font_name)
+    rFonts.set(qn("w:cs"), font_name)
+    rFonts.set(qn("w:eastAsia"), font_name)
+
+
+def _apply_font_to_run(run: Any, font_name: str) -> None:
+    """Set font name on run and its underlying XML rPr."""
+    run.font.name = font_name
+    rPr = run._r.get_or_add_rPr()
+    _apply_font_to_rPr(rPr, font_name)
 
 
 def _ensure_runs_font(
@@ -1197,6 +1224,7 @@ def _ensure_runs_font(
         run.font.bold = bold
         run.font.italic = italic
         run.font.size = Pt(size_pt)
+        _apply_font_to_run(run, font_name)
 
 
 def _compute_proportional_col_widths(
@@ -1365,6 +1393,39 @@ def setup_reportlab_academic_fonts() -> str:
         return _REGISTERED_PDF_FONT
 
     font_candidates = [
+        # True Microsoft Times New Roman (msttcorefonts on Linux)
+        (
+            "/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf",
+            "/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman_Bold.ttf",
+            "/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman_Italic.ttf",
+            "/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman_Bold_Italic.ttf",
+        ),
+        (
+            "/usr/share/fonts/truetype/msttcorefonts/times.ttf",
+            "/usr/share/fonts/truetype/msttcorefonts/timesbd.ttf",
+            "/usr/share/fonts/truetype/msttcorefonts/timesi.ttf",
+            "/usr/share/fonts/truetype/msttcorefonts/timesbi.ttf",
+        ),
+        # Windows system fonts
+        (
+            "C:/Windows/Fonts/times.ttf",
+            "C:/Windows/Fonts/timesbd.ttf",
+            "C:/Windows/Fonts/timesi.ttf",
+            "C:/Windows/Fonts/timesbi.ttf",
+        ),
+        # macOS system fonts
+        (
+            "/System/Library/Fonts/Supplemental/Times New Roman.ttf",
+            "/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf",
+            "/System/Library/Fonts/Supplemental/Times New Roman Italic.ttf",
+            "/System/Library/Fonts/Supplemental/Times New Roman Bold Italic.ttf",
+        ),
+        (
+            "/Library/Fonts/Times New Roman.ttf",
+            "/Library/Fonts/Times New Roman Bold.ttf",
+            "/Library/Fonts/Times New Roman Italic.ttf",
+            "/Library/Fonts/Times New Roman Bold Italic.ttf",
+        ),
         # Liberation Serif (Standard drop-in metric replacement for Times New Roman on Linux)
         (
             "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf",

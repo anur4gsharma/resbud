@@ -435,3 +435,62 @@ def test_docx_fixed_layout_tables_post_equation_period_inline_headings_and_tab_m
     assert layouts and all(
         el.attrib.get(f"{{{ns['w']}}}type") == "fixed" for el in layouts
     )
+
+
+def test_docx_titles_and_headings_are_times_new_roman() -> None:
+    """Verify that titles, headings, and document defaults explicitly enforce Times New Roman."""
+    import zipfile
+    import xml.etree.ElementTree as ET
+
+    paper = copy.deepcopy(PAPER)
+    paper["sections"][0]["content"] = (
+        "Introductory paragraph.\n\n"
+        "### First Subheading\n\n"
+        "Subsection details.\n\n"
+        "#### Sub-subsection Level 3\n\n"
+        "Detailed sub-subsection."
+    )
+
+    for layout in ["single_column", "two_column_academic"]:
+        paper["page_layout"] = layout
+        response = _request(_app(), paper)
+        assert response.status_code == 200
+
+        doc = Document(BytesIO(response.content))
+        ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+
+        # 1. Check styles and docDefaults
+        with zipfile.ZipFile(BytesIO(response.content)) as archive:
+            styles_xml = archive.read("word/styles.xml")
+            styles_tree = ET.fromstring(styles_xml)
+            dd_fonts = styles_tree.find(".//w:docDefaults//w:rFonts", ns)
+            assert dd_fonts is not None
+            assert dd_fonts.attrib.get(f"{{{ns['w']}}}ascii") == "Times New Roman"
+
+            # Verify no theme font attributes remain on Heading styles
+            for style in styles_tree.findall(".//w:style", ns):
+                style_id = style.attrib.get(f"{{{ns['w']}}}styleId", "")
+                if any(h in style_id for h in ["Heading", "Title"]):
+                    rFonts = style.find(".//w:rFonts", ns)
+                    if rFonts is not None:
+                        assert f"{{{ns['w']}}}asciiTheme" not in rFonts.attrib
+                        assert rFonts.attrib.get(f"{{{ns['w']}}}ascii") == "Times New Roman"
+
+        # 2. Check title paragraph runs
+        title_p = [p for p in doc.paragraphs if p.style.name.startswith("Title") or p.text == paper["title"]][0]
+        for run in title_p.runs:
+            assert run.font.name == "Times New Roman"
+            rFonts = run._r.find(r"{http://schemas.openxmlformats.org/wordprocessingml/2006/main}rPr/{http://schemas.openxmlformats.org/wordprocessingml/2006/main}rFonts")
+            assert rFonts is not None
+            assert rFonts.get(r"{http://schemas.openxmlformats.org/wordprocessingml/2006/main}ascii") == "Times New Roman"
+
+        # 3. Check heading paragraph runs (H1, H2, H3)
+        headings = [p for p in doc.paragraphs if p.style.name.startswith("Heading")]
+        assert len(headings) >= 3
+        for h in headings:
+            for run in h.runs:
+                assert run.font.name == "Times New Roman"
+                rFonts = run._r.find(r"{http://schemas.openxmlformats.org/wordprocessingml/2006/main}rPr/{http://schemas.openxmlformats.org/wordprocessingml/2006/main}rFonts")
+                assert rFonts is not None
+                assert rFonts.get(r"{http://schemas.openxmlformats.org/wordprocessingml/2006/main}ascii") == "Times New Roman"
+

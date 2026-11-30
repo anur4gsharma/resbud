@@ -2425,6 +2425,12 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
                 key: const ValueKey('paper-title-input'),
                 controller: _titleController,
                 maxLength: 300,
+                style: const TextStyle(
+                  fontFamily: 'Times New Roman',
+                  fontFamilyFallback: ResbudDesignTokens.manuscriptFontFamilies,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Paper title',
                 ),
@@ -2511,6 +2517,8 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
                   child: Text(
                     section.heading,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontFamily: 'Times New Roman',
+                          fontFamilyFallback: ResbudDesignTokens.manuscriptFontFamilies,
                           fontWeight: FontWeight.bold,
                         ),
                   ),

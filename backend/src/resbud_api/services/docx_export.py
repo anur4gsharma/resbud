@@ -23,6 +23,8 @@ from resbud_api.services.editorial_notes import prepare_paper_for_export
 from resbud_api.services.equation_engine import process_manuscript_equations
 from resbud_api.services.image_processor import decode_image_source, process_image_for_document
 from resbud_api.services.markdown_renderer import (
+    _apply_font_to_rPr,
+    _apply_font_to_run,
     clean_heading_text,
     parse_markdown_blocks,
     render_blocks_to_docx,
@@ -134,21 +136,54 @@ def _add_page_number_to_footer(footer: Any) -> None:
         logger.warning("Failed to inject page number into footer: %s", exc)
 
 
+def _configure_doc_defaults(document: Any, font_name: str = "Times New Roman") -> None:
+    """Ensure document-level defaults and all style font definitions specify Times New Roman with no theme overrides."""
+    try:
+        styles_elem = document.styles.element
+        doc_defaults = styles_elem.find(qn("w:docDefaults"))
+        if doc_defaults is None:
+            doc_defaults = OxmlElement("w:docDefaults")
+            styles_elem.insert(0, doc_defaults)
+        rPrDefault = doc_defaults.find(qn("w:rPrDefault"))
+        if rPrDefault is None:
+            rPrDefault = OxmlElement("w:rPrDefault")
+            doc_defaults.append(rPrDefault)
+        rPr = rPrDefault.find(qn("w:rPr"))
+        if rPr is None:
+            rPr = OxmlElement("w:rPr")
+            rPrDefault.append(rPr)
+        _apply_font_to_rPr(rPr, font_name)
+
+        # Clear any Theme font attributes across ALL styles in the document
+        # to ensure Word never substitutes Calibri/Aptos from the Office Theme
+        ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+        for rFonts in styles_elem.findall(".//w:rFonts", ns):
+            has_theme = any("Theme" in k or "theme" in k for k in rFonts.attrib)
+            if has_theme:
+                for key in list(rFonts.attrib.keys()):
+                    if "Theme" in key or "theme" in key:
+                        del rFonts.attrib[key]
+                rFonts.set(qn("w:ascii"), font_name)
+                rFonts.set(qn("w:hAnsi"), font_name)
+                rFonts.set(qn("w:cs"), font_name)
+                rFonts.set(qn("w:eastAsia"), font_name)
+    except Exception as exc:
+        logger.warning("Failed to configure document default fonts: %s", exc)
+
+
 def _configure_two_column_academic_styles(document: Any) -> None:
     """Apply formal academic research paper styles for two-column academic layouts (IEEE style)."""
     academic_font = "Times New Roman"
     pure_black = RGBColor(0, 0, 0)
+    _configure_doc_defaults(document, academic_font)
 
-    for style_name in ["Normal", "Title", "Heading 1", "Heading 2", "Heading 3"]:
+    for style_name in ["Normal", "Title", "Heading 1", "Heading 2", "Heading 3", "Subtitle"]:
         if style_name in document.styles:
             style = document.styles[style_name]
             style.font.name = academic_font
             style.font.color.rgb = pure_black
-            rPr = style.element.rPr
-            if rPr is not None and rPr.rFonts is not None:
-                rPr.rFonts.set(qn("w:ascii"), academic_font)
-                rPr.rFonts.set(qn("w:hAnsi"), academic_font)
-                rPr.rFonts.set(qn("w:cs"), academic_font)
+            rPr = style.element.get_or_add_rPr()
+            _apply_font_to_rPr(rPr, academic_font)
 
     normal = document.styles["Normal"]
     normal.font.size = Pt(9.5)
@@ -192,17 +227,15 @@ def _configure_academic_styles(document: Any) -> None:
     """
     academic_font = "Times New Roman"
     pure_black = RGBColor(0, 0, 0)
+    _configure_doc_defaults(document, academic_font)
 
-    for style_name in ["Normal", "Title", "Heading 1", "Heading 2", "Heading 3"]:
+    for style_name in ["Normal", "Title", "Heading 1", "Heading 2", "Heading 3", "Subtitle"]:
         if style_name in document.styles:
             style = document.styles[style_name]
             style.font.name = academic_font
             style.font.color.rgb = pure_black
-            rPr = style.element.rPr
-            if rPr is not None and rPr.rFonts is not None:
-                rPr.rFonts.set(qn("w:ascii"), academic_font)
-                rPr.rFonts.set(qn("w:hAnsi"), academic_font)
-                rPr.rFonts.set(qn("w:cs"), academic_font)
+            rPr = style.element.get_or_add_rPr()
+            _apply_font_to_rPr(rPr, academic_font)
 
     normal = document.styles["Normal"]
     normal.font.size = Pt(10.5)
@@ -233,10 +266,11 @@ def _configure_academic_styles(document: Any) -> None:
 
 
 def _ensure_run_style(paragraph: Any, bold: bool | None = None) -> None:
-    """Ensure every text run in headings and paragraphs is explicitly pure black."""
+    """Ensure every text run in headings and paragraphs is explicitly pure black Times New Roman."""
     for run in paragraph.runs:
         run.font.name = "Times New Roman"
         run.font.color.rgb = RGBColor(0, 0, 0)
+        _apply_font_to_run(run, "Times New Roman")
         if bold is not None:
             run.font.bold = bold
 
@@ -268,6 +302,7 @@ def _create_document(paper: PaperDraft, review_notes: list[dict[str, str]] | Non
         r.font.size = Pt(11)
         r.font.bold = True
         r.font.color.rgb = RGBColor(0, 0, 0)
+        _apply_font_to_run(r, "Times New Roman")
 
     if paper.affiliation and paper.affiliation.strip():
         aff_p = document.add_paragraph()
@@ -279,6 +314,7 @@ def _create_document(paper: PaperDraft, review_notes: list[dict[str, str]] | Non
         r.font.size = Pt(9.5)
         r.font.italic = True
         r.font.color.rgb = RGBColor(0, 0, 0)
+        _apply_font_to_run(r, "Times New Roman")
 
     abs_p = document.add_heading("Abstract", level=1)
     _ensure_run_style(abs_p, bold=True)
@@ -339,6 +375,7 @@ def _create_document(paper: PaperDraft, review_notes: list[dict[str, str]] | Non
             run.font.name = "Times New Roman"
             run.font.size = Pt(9.5)
             run.font.color.rgb = RGBColor(0, 0, 0)
+            _apply_font_to_run(run, "Times New Roman")
 
     if review_notes:
         notes_h = document.add_heading("Author Review Notes", level=1)
@@ -349,6 +386,7 @@ def _create_document(paper: PaperDraft, review_notes: list[dict[str, str]] | Non
         )
         lead_run.font.name = "Times New Roman"
         lead_run.font.italic = True
+        _apply_font_to_run(lead_run, "Times New Roman")
         lead_p.paragraph_format.space_after = Pt(4)
 
         for n_idx, note in enumerate(review_notes, start=1):
@@ -359,9 +397,11 @@ def _create_document(paper: PaperDraft, review_notes: list[dict[str, str]] | Non
             num_run = p.add_run(f"{n_idx}. [{note['section']}] ")
             num_run.font.name = "Times New Roman"
             num_run.font.bold = True
+            _apply_font_to_run(num_run, "Times New Roman")
             msg_run = p.add_run(note["message"])
             msg_run.font.name = "Times New Roman"
             msg_run.font.size = Pt(9.5)
+            _apply_font_to_run(msg_run, "Times New Roman")
 
     return document
 
@@ -567,6 +607,7 @@ def _render_ieee_authors(document: Any, paper: PaperDraft) -> None:
                 r_c.font.size = Pt(8.5)
                 r_c.font.italic = True
                 r_c.font.color.rgb = RGBColor(0x33, 0x33, 0x33)
+                _apply_font_to_run(r_c, "Times New Roman")
             if funding:
                 if corresp:
                     note_p.add_run("\n")
@@ -575,6 +616,14 @@ def _render_ieee_authors(document: Any, paper: PaperDraft) -> None:
                 r_f.font.size = Pt(8.5)
                 r_f.font.italic = True
                 r_f.font.color.rgb = RGBColor(0x33, 0x33, 0x33)
+                _apply_font_to_run(r_f, "Times New Roman")
+
+        for t in document.tables:
+            for row in t.rows:
+                for cell in row.cells:
+                    for p in cell.paragraphs:
+                        for r in p.runs:
+                            _apply_font_to_run(r, "Times New Roman")
 
     elif paper.author_info and paper.author_info.strip():
         auth_p = document.add_paragraph()
@@ -586,6 +635,7 @@ def _render_ieee_authors(document: Any, paper: PaperDraft) -> None:
         r.font.size = Pt(11)
         r.font.bold = True
         r.font.color.rgb = RGBColor(0, 0, 0)
+        _apply_font_to_run(r, "Times New Roman")
 
         if paper.affiliation and paper.affiliation.strip():
             aff_p = document.add_paragraph()
@@ -597,6 +647,7 @@ def _render_ieee_authors(document: Any, paper: PaperDraft) -> None:
             r.font.size = Pt(9.5)
             r.font.italic = True
             r.font.color.rgb = RGBColor(0, 0, 0)
+            _apply_font_to_run(r, "Times New Roman")
 
 
 def _create_ieee_conference_document(
@@ -635,6 +686,7 @@ def _create_ieee_conference_document(
         r.font.size = Pt(24)
         r.font.bold = True
         r.font.color.rgb = RGBColor(0, 0, 0)
+        _apply_font_to_run(r, "Times New Roman")
 
     # Structured Author Block (Responsive 1–10 Authors)
     _render_ieee_authors(document, paper)
@@ -673,12 +725,14 @@ def _create_ieee_conference_document(
         r_head.font.bold = True
         r_head.font.italic = True
         r_head.font.color.rgb = RGBColor(0, 0, 0)
+        _apply_font_to_run(r_head, "Times New Roman")
 
         r_text = abs_p.add_run(" " + paper.abstract.strip())
         r_text.font.name = "Times New Roman"
         r_text.font.size = Pt(9.0)
         r_text.font.bold = True
         r_text.font.color.rgb = RGBColor(0, 0, 0)
+        _apply_font_to_run(r_text, "Times New Roman")
 
     # Index Terms (IEEE run-in style: Index Terms— in column 1)
     if paper.keywords:
@@ -693,11 +747,13 @@ def _create_ieee_conference_document(
         kw_head.font.bold = True
         kw_head.font.italic = True
         kw_head.font.color.rgb = RGBColor(0, 0, 0)
+        _apply_font_to_run(kw_head, "Times New Roman")
 
         kw_text = kw_p.add_run(" " + ", ".join(paper.keywords))
         kw_text.font.name = "Times New Roman"
         kw_text.font.size = Pt(9.0)
         kw_text.font.color.rgb = RGBColor(0, 0, 0)
+        _apply_font_to_run(kw_text, "Times New Roman")
 
     # Body Sections
     body_sections = [
@@ -727,6 +783,7 @@ def _create_ieee_conference_document(
             r.font.size = Pt(10.0)
             r.font.bold = True
             r.font.color.rgb = RGBColor(0, 0, 0)
+            _apply_font_to_run(r, "Times New Roman")
             rPr = r._r.get_or_add_rPr()
             rPr.append(parse_xml(f"<w:smallCaps {nsdecls('w')}/>"))
 
@@ -765,6 +822,7 @@ def _create_ieee_conference_document(
             r.font.size = Pt(10.0)
             r.font.bold = True
             r.font.color.rgb = RGBColor(0, 0, 0)
+            _apply_font_to_run(r, "Times New Roman")
             rPr = r._r.get_or_add_rPr()
             rPr.append(parse_xml(f"<w:smallCaps {nsdecls('w')}/>"))
 
@@ -786,6 +844,7 @@ def _create_ieee_conference_document(
             run.font.name = "Times New Roman"
             run.font.size = Pt(8.5)
             run.font.color.rgb = RGBColor(0, 0, 0)
+            _apply_font_to_run(run, "Times New Roman")
     elif ref_section:
         ref_heading = document.add_heading("References", level=1)
         ref_heading.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -797,6 +856,7 @@ def _create_ieee_conference_document(
             r.font.size = Pt(10.0)
             r.font.bold = True
             r.font.color.rgb = RGBColor(0, 0, 0)
+            _apply_font_to_run(r, "Times New Roman")
             rPr = r._r.get_or_add_rPr()
             rPr.append(parse_xml(f"<w:smallCaps {nsdecls('w')}/>"))
 
@@ -822,6 +882,7 @@ def _create_ieee_conference_document(
             r.font.size = Pt(10.0)
             r.font.bold = True
             r.font.color.rgb = RGBColor(0, 0, 0)
+            _apply_font_to_run(r, "Times New Roman")
             rPr = r._r.get_or_add_rPr()
             rPr.append(parse_xml(f"<w:smallCaps {nsdecls('w')}/>"))
 
@@ -832,6 +893,7 @@ def _create_ieee_conference_document(
         lead_run.font.name = "Times New Roman"
         lead_run.font.italic = True
         lead_run.font.size = Pt(8.5)
+        _apply_font_to_run(lead_run, "Times New Roman")
         lead_p.paragraph_format.space_after = Pt(3)
 
         for n_idx, note in enumerate(review_notes, start=1):
@@ -843,9 +905,11 @@ def _create_ieee_conference_document(
             num_run.font.name = "Times New Roman"
             num_run.font.bold = True
             num_run.font.size = Pt(8.5)
+            _apply_font_to_run(num_run, "Times New Roman")
             msg_run = p.add_run(note["message"])
             msg_run.font.name = "Times New Roman"
             msg_run.font.size = Pt(8.5)
+            _apply_font_to_run(msg_run, "Times New Roman")
 
     return document
 

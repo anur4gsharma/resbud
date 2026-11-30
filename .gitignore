@@ -58,7 +58,12 @@ launch.txt
 key.properties
 *.jks
 *.keystore
-releases/*
+releases/**
+mobile/releases/**
+*.apk
+*.aab
+*.ipa
+*.xcarchive*
 !releases/**/
 !releases/**/*.md
 !releases/**/checksums.txt

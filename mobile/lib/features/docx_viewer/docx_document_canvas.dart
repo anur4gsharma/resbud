@@ -25,6 +25,15 @@ class DocxDocumentCanvas extends StatefulWidget {
   State<DocxDocumentCanvas> createState() => _DocxDocumentCanvasState();
 }
 
+const String _academicFontFamily = 'Times New Roman';
+const List<String> _academicFontFallback = [
+  'Times New Roman',
+  'Times',
+  'Liberation Serif',
+  'Nimbus Roman',
+  'serif',
+];
+
 class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
   // A4 dimensions at 96 DPI: 794 x 1123 px
   static const double _basePageWidth = 794.0;
@@ -260,7 +269,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontFamily: 'serif',
+                  fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                   fontSize: 8.0 * zoom,
                   color: Colors.grey.shade600,
                   letterSpacing: 0.8,
@@ -271,7 +281,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
             Text(
               'RESBUD RESEARCH MANUSCRIPT',
               style: TextStyle(
-                fontFamily: 'serif',
+                fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                 fontSize: 7.5 * zoom,
                 color: Colors.grey.shade500,
                 letterSpacing: 0.8,
@@ -325,7 +336,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
               child: Text(
                 '$pageNumber',
                 style: TextStyle(
-                  fontFamily: 'serif',
+                  fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                   fontSize: 9.0 * zoom,
                   color: Colors.grey.shade700,
                 ),
@@ -367,7 +379,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
             _formatSectionHeading(sec.heading, startIndex, isIeee),
             textAlign: isIeee ? TextAlign.center : TextAlign.left,
             style: TextStyle(
-              fontFamily: 'serif',
+              fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
               fontSize: 10.5 * zoom,
               fontWeight: FontWeight.bold,
               letterSpacing: isIeee ? 0.6 : 0.0,
@@ -519,7 +532,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                           TextSpan(
                             text: author.name,
                             style: TextStyle(
-                              fontFamily: 'serif',
+                              fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                               fontSize: 10.5 * zoom,
                               fontWeight: FontWeight.bold,
                               color: Colors.black,
@@ -562,7 +576,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                             author.roleOrTitle!,
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontFamily: 'serif',
+                              fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                               fontSize: 8.5 * zoom,
                               color: Colors.grey.shade800,
                             ),
@@ -585,7 +600,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                                   effectiveAff.department!,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    fontFamily: 'serif',
+                                    fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                                     fontSize: 8.5 * zoom,
                                     fontStyle: FontStyle.italic,
                                     color: Colors.black87,
@@ -599,7 +615,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                                   effectiveAff.institution,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    fontFamily: 'serif',
+                                    fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                                     fontSize: 8.5 * zoom,
                                     fontStyle: FontStyle.italic,
                                     color: Colors.black87,
@@ -617,7 +634,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                                   loc,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    fontFamily: 'serif',
+                                    fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                                     fontSize: 8.5 * zoom,
                                     color: Colors.black87,
                                   ),
@@ -633,7 +651,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                             author.email!,
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontFamily: 'serif',
+                              fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                               fontSize: 8.5 * zoom,
                               color: Colors.blue.shade900,
                             ),
@@ -645,7 +664,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                             'ORCID: ${author.orcid}',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontFamily: 'serif',
+                              fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                               fontSize: 7.5 * zoom,
                               color: Colors.grey.shade700,
                             ),
@@ -677,7 +697,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
             widget.paper.title,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontFamily: 'serif',
+              fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
               fontSize: 18.0 * zoom,
               fontWeight: FontWeight.bold,
               color: Colors.black,
@@ -695,7 +716,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                 widget.paper.authorInfo!.trim(),
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontFamily: 'serif',
+                  fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                   fontSize: 11.0 * zoom,
                   fontWeight: FontWeight.bold,
                   color: Colors.black87,
@@ -710,7 +732,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                 widget.paper.affiliation!.trim(),
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontFamily: 'serif',
+                  fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                   fontSize: 9.5 * zoom,
                   fontStyle: FontStyle.italic,
                   color: Colors.black54,
@@ -737,7 +760,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
             Text.rich(
               TextSpan(
                 style: TextStyle(
-                  fontFamily: 'serif',
+                  fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                   fontSize: 9.0 * zoom,
                   height: 1.25,
                   color: Colors.black,
@@ -760,7 +784,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
               Text.rich(
                 TextSpan(
                   style: TextStyle(
-                    fontFamily: 'serif',
+                    fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                     fontSize: 9.0 * zoom,
                     height: 1.25,
                     color: Colors.black,
@@ -792,7 +817,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
             'ABSTRACT',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontFamily: 'serif',
+              fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
               fontSize: 10.0 * zoom,
               fontWeight: FontWeight.bold,
               letterSpacing: 1.2,
@@ -804,7 +830,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
             widget.paper.abstractText,
             textAlign: TextAlign.justify,
             style: TextStyle(
-              fontFamily: 'serif',
+              fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
               fontSize: 10.0 * zoom,
               height: 1.35,
               color: Colors.black,
@@ -818,7 +845,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                 textAlign: TextAlign.justify,
                 text: TextSpan(
                   style: TextStyle(
-                    fontFamily: 'serif',
+                    fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                     fontSize: 9.5 * zoom,
                     height: 1.3,
                     color: Colors.black,
@@ -863,7 +891,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                   formattedHeading,
                   textAlign: isIeee ? TextAlign.center : TextAlign.left,
                   style: TextStyle(
-                    fontFamily: 'serif',
+                    fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                     fontSize: (isTwoColumn ? 10.5 : 12.0) * zoom,
                     fontWeight: FontWeight.bold,
                     letterSpacing: isIeee ? 0.6 : 0.0,
@@ -932,7 +961,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
       child: Text(
         headingText,
         style: TextStyle(
-          fontFamily: 'serif',
+          fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
           fontSize: fontSize,
           fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
           fontStyle: isItalic ? FontStyle.italic : FontStyle.normal,
@@ -1003,7 +1033,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
       return Text(
         '[Section content pending synthesis]',
         style: TextStyle(
-          fontFamily: 'serif',
+          fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
           fontSize: 10.5 * zoom,
           fontStyle: FontStyle.italic,
           color: Colors.grey.shade600,
@@ -1181,7 +1212,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
         onErrorFallback: (_) => Text(
           '[Warning: Unsupported mathematical syntax] $cleanLatex',
           style: TextStyle(
-            fontFamily: 'serif',
+            fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
             fontStyle: FontStyle.italic,
             fontSize: 10.5 * zoom,
             color: const Color(0xFFCC0000),
@@ -1204,7 +1236,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                   child: Text(
                     '($resolvedNum)',
                     style: TextStyle(
-                      fontFamily: 'serif',
+                      fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                       fontSize: 10.5 * zoom,
                       color: Colors.black,
                     ),
@@ -1218,7 +1251,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
 
   Widget _buildProseParagraph(String text, double zoom) {
     final bodyStyle = TextStyle(
-      fontFamily: 'serif',
+      fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
       fontSize: 10.5 * zoom,
       height: 1.35,
       color: const Color(0xFF111111),
@@ -1376,7 +1410,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                         child: Text(
                           col,
                           style: TextStyle(
-                            fontFamily: 'serif',
+                            fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                             fontSize: 9.5 * zoom,
                             fontWeight: FontWeight.bold,
                           ),
@@ -1392,7 +1427,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                           child: Text(
                             cell,
                             style: TextStyle(
-                              fontFamily: 'serif',
+                              fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                               fontSize: 9.0 * zoom,
                             ),
                           ),
@@ -1423,7 +1459,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                 Text(
                   bullet,
                   style: TextStyle(
-                    fontFamily: 'serif',
+                    fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                     fontSize: 10.5 * zoom,
                     fontWeight: FontWeight.bold,
                   ),
@@ -1432,7 +1469,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                   child: Text(
                     cleanItem,
                     style: TextStyle(
-                      fontFamily: 'serif',
+                      fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                       fontSize: 10.5 * zoom,
                       height: 1.3,
                     ),
@@ -1488,7 +1526,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
               Text(
                 title,
                 style: TextStyle(
-                  fontFamily: 'serif',
+                  fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                   fontWeight: FontWeight.bold,
                   fontSize: 10.5 * zoom,
                 ),
@@ -1505,7 +1544,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                         Text(
                           values[i].toStringAsFixed(1),
                           style: TextStyle(
-                            fontFamily: 'serif',
+                            fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                             fontSize: 8.5 * zoom,
                             fontWeight: FontWeight.bold,
                           ),
@@ -1523,7 +1563,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                         Text(
                           i < labels.length ? labels[i] : 'Item ${i + 1}',
                           style: TextStyle(
-                            fontFamily: 'serif',
+                            fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                             fontSize: 8.5 * zoom,
                           ),
                         ),
@@ -1535,7 +1576,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
               Text(
                 ylabel,
                 style: TextStyle(
-                  fontFamily: 'serif',
+                  fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                   fontStyle: FontStyle.italic,
                   fontSize: 8.5 * zoom,
                   color: Colors.grey.shade700,
@@ -1605,7 +1647,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
             caption,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontFamily: 'serif',
+              fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
               fontStyle: FontStyle.italic,
               fontSize: 9.5 * zoom,
               color: Colors.grey.shade800,
@@ -1633,7 +1676,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
           Text(
             caption,
             style: TextStyle(
-              fontFamily: 'serif',
+              fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
               fontSize: 9.5 * zoom,
               color: Colors.grey.shade700,
             ),
@@ -1652,7 +1696,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
         Text(
           'REFERENCES',
           style: TextStyle(
-            fontFamily: 'serif',
+            fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
             fontSize: (isTwoColumn ? 11.0 : 12.0) * zoom,
             fontWeight: FontWeight.bold,
             color: Colors.black,
@@ -1669,7 +1714,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                 Text(
                   '[${i + 1}] ',
                   style: TextStyle(
-                    fontFamily: 'serif',
+                    fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                     fontSize: (isTwoColumn ? 8.5 : 9.5) * zoom,
                     fontWeight: FontWeight.bold,
                   ),
@@ -1678,7 +1724,8 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
                   child: Text(
                     widget.paper.references[i].text,
                     style: TextStyle(
-                      fontFamily: 'serif',
+                      fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
                       fontSize: (isTwoColumn ? 8.5 : 9.5) * zoom,
                       height: 1.25,
                       color: const Color(0xFF222222),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/design_tokens.dart';
 import '../generation/generation_models.dart';
 
 /// Interactive manuscript outline navigator and structural organizer.
@@ -245,6 +246,8 @@ class ManuscriptOutlineView extends StatelessWidget {
                   section.heading,
                   key: ValueKey('outline-section-${section.id}'),
                   style: TextStyle(
+                    fontFamily: 'Times New Roman',
+                    fontFamilyFallback: ResbudDesignTokens.manuscriptFontFamilies,
                     fontSize: 12.5,
                     fontWeight: hasWarning || isNeedsInput ? FontWeight.bold : FontWeight.w600,
                   ),
