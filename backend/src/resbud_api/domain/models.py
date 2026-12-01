@@ -167,6 +167,27 @@ class AuthorMetadata(ContractModel):
     role_or_title: Annotated[str, Field(max_length=150)] | None = None
     is_corresponding: bool = False
     funding_acknowledgment: Annotated[str, Field(max_length=500)] | None = None
+    author_footnote: Annotated[str, Field(max_length=500)] | None = None
+
+
+class PreprintOverlay(ContractModel):
+    """Optional arXiv-style vertical margin preprint stamp configuration (disabled by default)."""
+
+    enabled: bool = False
+    arxiv_id: Annotated[str, Field(max_length=100)] | None = None
+    version: Annotated[str, Field(max_length=20)] | None = None
+    subject_classification: Annotated[str, Field(max_length=100)] | None = None
+    submission_date: Annotated[str, Field(max_length=100)] | None = None
+
+
+class PublicationStatements(ContractModel):
+    """Optional end-matter publication statements rendered as bold run-in labels."""
+
+    data_availability: Annotated[str, Field(max_length=4000)] | None = None
+    supplementary_material: Annotated[str, Field(max_length=4000)] | None = None
+    funding: Annotated[str, Field(max_length=4000)] | None = None
+    conflict_of_interest: Annotated[str, Field(max_length=4000)] | None = None
+    acknowledgments: Annotated[str, Field(max_length=4000)] | None = None
 
 
 FigureCategory = Literal[
@@ -193,13 +214,22 @@ FigurePlacementStatus = Literal[
     "assigned",
     "approved",
     "suggested",
+    "rejected",
     "unplaced",
     "omitted",
 ]
+FigurePriority = Literal["high", "medium", "low"]
+FigureSourceProvenance = Literal[
+    "user_upload",
+    "data_chart",
+    "restored_project",
+    "generated_placeholder",
+]
+FigureApprovalStatus = Literal["pending", "approved", "rejected"]
 
 
 class StructuredFigure(ContractModel):
-    """Structured figure object with semantic metadata, dimensions, and contextual placement."""
+    """Canonical structured figure object with stable identity, asset metadata, and semantic placement."""
 
     id: Annotated[str, Field(min_length=1, max_length=50)]
     filename: Annotated[str, Field(min_length=1, max_length=255)]
@@ -220,6 +250,68 @@ class StructuredFigure(ContractModel):
     figure_order: StrictInt = Field(default=1, ge=1, le=50)
     referenced_in_text: bool = False
     placement_status: FigurePlacementStatus = "unplaced"
+    # Canonical v2 figure identity & governance fields (backward compatible)
+    figure_id: Annotated[str, Field(max_length=64)] | None = None
+    asset_id: Annotated[str, Field(max_length=128)] | None = None
+    original_filename: Annotated[str, Field(max_length=255)] | None = None
+    image_dimensions: dict[str, StrictInt] | None = None
+    original_asset_reference: Annotated[str, Field(max_length=500)] | None = None
+    figure_type: FigureCategory | None = None
+    alt_text: Annotated[str, Field(max_length=2000)] | None = None
+    related_section_id: Annotated[str, Field(max_length=100)] | None = None
+    placement_anchor_id: Annotated[str, Field(max_length=300)] | None = None
+    preferred_width: FigurePlacementMode | None = None
+    placement_priority: FigurePriority = "medium"
+    reading_order: StrictInt | None = Field(default=None, ge=1, le=50)
+    figure_group_id: Annotated[str, Field(max_length=64)] | None = None
+    panel_label: Annotated[str, Field(max_length=16)] | None = None
+    source_provenance: FigureSourceProvenance = "user_upload"
+    approval_status: FigureApprovalStatus = "pending"
+    analysis_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    quality_warnings: list[str] | None = None
+
+    @model_validator(mode="after")
+    def _sync_canonical_figure_fields(self) -> "StructuredFigure":
+        if not self.figure_id:
+            self.figure_id = self.id
+        if not self.original_filename:
+            self.original_filename = self.filename
+        if not self.original_asset_reference and self.storage_key:
+            self.original_asset_reference = self.storage_key
+        if self.image_dimensions is None and (self.width > 0 or self.height > 0):
+            self.image_dimensions = {"width": self.width, "height": self.height}
+        elif self.image_dimensions and self.width == 0 and self.height == 0:
+            self.width = int(self.image_dimensions.get("width", 0))
+            self.height = int(self.image_dimensions.get("height", 0))
+        if not self.figure_type:
+            self.figure_type = self.category
+        if not self.related_section_id and self.related_section:
+            self.related_section_id = self.related_section
+        elif self.related_section_id and not self.related_section:
+            self.related_section = self.related_section_id
+        if not self.placement_anchor_id and self.target_anchor:
+            self.placement_anchor_id = self.target_anchor
+        elif self.placement_anchor_id and not self.target_anchor:
+            self.target_anchor = self.placement_anchor_id
+        if not self.preferred_width:
+            self.preferred_width = self.column_span
+        if self.reading_order is None:
+            self.reading_order = self.figure_order
+        if self.placement_status == "approved" and self.approval_status == "pending":
+            self.approval_status = "approved"
+        return self
+
+
+class FigurePlanRequest(ContractModel):
+    figures: Annotated[list[StructuredFigure], Field(max_length=50)]
+    section_ids: Annotated[list[str], Field(max_length=20)]
+    research_question: Annotated[str, Field(max_length=4000)] = ""
+    document_template: Annotated[str, Field(max_length=50)] = "default"
+
+
+class FigurePlanResponse(ContractModel):
+    figures: list[StructuredFigure]
+    warnings: list[str] = Field(default_factory=list)
 
 
 class PaperPreferences(ContractModel):
@@ -232,6 +324,9 @@ class PaperPreferences(ContractModel):
     affiliations: Annotated[list[AuthorAffiliation], Field(max_length=50)] | None = None
     figures: Annotated[list[StructuredFigure], Field(max_length=50)] | None = None
     include_review_notes_appendix: bool = False
+    include_index_terms: bool | None = None
+    preprint_overlay: PreprintOverlay | None = None
+    publication_statements: PublicationStatements | None = None
 
     @model_validator(mode="after")
     def desired_section_ids_are_unique(self) -> "PaperPreferences":
@@ -290,6 +385,9 @@ class PaperDraft(ContractModel):
     authors: Annotated[list[AuthorMetadata], Field(max_length=50)] | None = None
     affiliations: Annotated[list[AuthorAffiliation], Field(max_length=50)] | None = None
     figures: Annotated[list[StructuredFigure], Field(max_length=50)] | None = None
+    include_index_terms: bool | None = None
+    preprint_overlay: PreprintOverlay | None = None
+    publication_statements: PublicationStatements | None = None
 
     @model_validator(mode="after")
     def section_ids_are_unique(self) -> "PaperDraft":

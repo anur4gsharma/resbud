@@ -7,6 +7,7 @@ Unicode font embedding, and zero Markdown token leakage.
 
 from __future__ import annotations
 
+import base64
 import html
 import io
 import logging
@@ -22,6 +23,7 @@ import latex2mathml.converter
 # fixmyslop-ignore[deps/phantom-import] Top-level import provided by mathml2omml-as package
 import matplotlib
 import matplotlib.pyplot as plt
+from docx.enum.section import WD_SECTION
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement, parse_xml
@@ -47,6 +49,13 @@ from resbud_api.templates.ieee_conference import (
     format_ieee_heading_2,
     format_ieee_heading_3,
 )
+from resbud_api.templates.ieeetran_research_article import (
+    IEEETRAN_TEMPLATE_ID,
+    format_ieeetran_figure_caption,
+    format_ieeetran_heading_2,
+    format_ieeetran_heading_3,
+    format_ieeetran_table_caption,
+)
 
 matplotlib.use("Agg")
 plt.rcParams["mathtext.fontset"] = "stix"
@@ -60,9 +69,9 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class InlineSpan:
-    kind: Literal["text", "bold", "italic", "bold_italic", "code", "link", "math"]
+    kind: Literal["text", "bold", "italic", "bold_italic", "code", "link", "math", "footnote_ref"]
     content: str
-    target: str | None = None  # for links
+    target: str | None = None  # for links / footnote id
 
 
 @dataclass
@@ -155,6 +164,7 @@ INLINE_TOKEN_RE = re.compile(
     r"(?P<math_display>\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\])|"
     r"(?P<math_paren>\\\([\s\S]*?\\\))|"
     r"(?P<math_dollar>(?<!\\)\$(?!\s)((?:[^$\n\\]|\\.)+?)(?<!\s)\$(?!\d))|"
+    r"(?P<footnote_ref>\[\^[A-Za-z0-9_-]+\])|"
     r"(?P<bold_italic>\*\*\*[^*]+\*\*\*|___[^_]+___)|"
     r"(?P<bold>\*\*[^*]+\*\*|__[^_]+__)|"
     r"(?P<italic>\*[^*\n]+\*|(?<=\s)_[^_\n]+_(?=\s|[.,;:!?]|$))|"
@@ -474,6 +484,9 @@ def parse_inline_spans(text: str) -> list[InlineSpan]:
                 spans.append(InlineSpan(kind="math", content=clean))
         elif kind == "code":
             spans.append(InlineSpan(kind="code", content=raw[1:-1]))
+        elif kind == "footnote_ref":
+            fn_id = raw[2:-1].strip()
+            spans.append(InlineSpan(kind="footnote_ref", content=fn_id, target=fn_id))
         elif kind == "bold_italic":
             spans.append(InlineSpan(kind="bold_italic", content=raw[3:-3]))
         elif kind == "bold":
@@ -640,10 +653,80 @@ def normalize_markdown_content(content: str) -> str:
     return normalized
 
 
+_FOOTNOTE_DEF_LINE_RE = re.compile(r"^\[\^([A-Za-z0-9_-]+)\]:\s*(.+)$")
+
+_PUBLICATION_STATEMENT_LABELS: tuple[str, ...] = (
+    "Data Availability.",
+    "Supplementary Material.",
+    "Supplementary Materials.",
+    "Funding.",
+    "Conflict of Interest.",
+    "Competing Interests.",
+    "Acknowledgments.",
+    "Acknowledgements.",
+    "Acknowledgment.",
+)
+
+
+def extract_markdown_footnotes(content: str) -> tuple[str, dict[str, str]]:
+    """Extract markdown footnote definitions ``[^id]: text`` from section content.
+
+    Returns ``(content_without_definitions, {id: text})`` while preserving inline
+    ``[^id]`` markers in the prose.
+    """
+    if not content or "[^" not in content:
+        return content, {}
+    definitions: dict[str, str] = {}
+    kept_lines: list[str] = []
+    lines = content.splitlines()
+    i = 0
+    while i < len(lines):
+        m = _FOOTNOTE_DEF_LINE_RE.match(lines[i].strip())
+        if m:
+            fn_id = m.group(1).strip()
+            fn_parts = [m.group(2).strip()]
+            i += 1
+            while i < len(lines) and (lines[i].startswith("    ") or lines[i].startswith("\t")):
+                fn_parts.append(lines[i].strip())
+                i += 1
+            definitions[fn_id] = " ".join(p for p in fn_parts if p)
+            continue
+        kept_lines.append(lines[i])
+        i += 1
+    return "\n".join(kept_lines), definitions
+
+
+def _split_publication_statement(text: str) -> tuple[str, str] | None:
+    """Return (label, remainder) if prose starts with a bold-run-in publication label."""
+    stripped = text.strip()
+    for label in _PUBLICATION_STATEMENT_LABELS:
+        if stripped.startswith(label):
+            return label, stripped[len(label) :].lstrip()
+    return None
+
+
+def _is_numeric_table_cell(text: str) -> bool:
+    """Detect statistical/numeric cell values for right-aligned booktabs columns."""
+    clean = text.strip()
+    if not clean:
+        return False
+    if clean in ("—", "-", "–", "N/A", "n/a"):
+        return True
+    # Matches numbers like +0.354***, −0.004+, 802, 196,212, 30.2%, 451 / 113, (0.12), <0.001
+    return bool(
+        re.match(
+            r"^[+\-−~≈<>≤≥(]*\d[\d,.\s/]*(?:%|x|×)?[)+*†‡]*$",
+            clean,
+        )
+    )
+
+
 def parse_markdown_blocks(content: str) -> list[MarkdownBlock]:
     """Parse section Markdown content into structured academic document blocks."""
     blocks: list[MarkdownBlock] = []
-    content = normalize_markdown_content(content)
+    cleaned_content, _ = extract_markdown_footnotes(content)
+    content = normalize_markdown_content(cleaned_content)
+    has_h2_markers = bool(re.search(r"^##\s+", content, re.MULTILINE))
     lines = content.split("\n")
     i = 0
     n = len(lines)
@@ -763,12 +846,15 @@ def parse_markdown_blocks(content: str) -> list[MarkdownBlock]:
                     blocks.append(TableBlock(headers=headers, rows=rows))
                 continue
 
-        # 5. Headings (### Subsection, #### Sub-subsection)
+        # 5. Headings (## Subsection, ###/#### Sub-subsection)
         heading_match = re.match(r"^(#{1,6})\s+(.*)$", trimmed)
         if heading_match:
             hash_count = len(heading_match.group(1))
             heading_title = clean_heading_text(heading_match.group(2))
-            level = 2 if hash_count <= 3 else 3
+            if has_h2_markers:
+                level = 2 if hash_count <= 2 else 3
+            else:
+                level = 2 if hash_count <= 3 else 3
             blocks.append(HeadingBlock(level=level, title=heading_title))
             i += 1
             continue
@@ -857,6 +943,25 @@ def parse_markdown_blocks(content: str) -> list[MarkdownBlock]:
 # --- DOCX Rendering Support ---
 
 
+def _switch_docx_columns(document: Any, num_cols: int, space_twips: int = 240) -> None:
+    """Insert a continuous Word section break switching between 1-column and 2-column flow."""
+    sec = document.add_section(WD_SECTION.CONTINUOUS)
+    sec.page_width = Inches(8.5)
+    sec.page_height = Inches(11.0)
+    sec.top_margin = Inches(0.72)
+    sec.bottom_margin = Inches(0.75)
+    sec.left_margin = Inches(0.68)
+    sec.right_margin = Inches(0.68)
+    sectPr = sec._sectPr
+    cols = sectPr.xpath("./w:cols")
+    col_elem = cols[0] if cols else OxmlElement("w:cols")
+    if not cols:
+        sectPr.append(col_elem)
+    col_elem.set(qn("w:num"), str(num_cols))
+    col_elem.set(qn("w:space"), str(space_twips))
+    col_elem.set(qn("w:equalWidth"), "1")
+
+
 def render_blocks_to_docx(
     document: Any,
     blocks: list[MarkdownBlock],
@@ -867,23 +972,37 @@ def render_blocks_to_docx(
     template_id: str = "default",
     figure_lookup: dict[str, Any] | None = None,
     equation_counter: int = 1,
+    footnote_callback: Any | None = None,
+    figure_counter: list[int] | None = None,
+    table_counter: list[int] | None = None,
 ) -> int:
     """Render structured Markdown blocks into a Word document with hierarchical numbering."""
     sub_index = 0
     subsub_index = 0
-    is_ieee = template_id == "ieee_conference"
+    is_ieee_conf = template_id == "ieee_conference"
+    is_ieeetran = template_id == IEEETRAN_TEMPLATE_ID
+    is_ieee = is_ieee_conf or is_ieeetran
     body_size_pt = 10.0 if is_ieee else (9.5 if two_column else 10.5)
     h2_size_pt = 10.0 if two_column else 11.0
     h3_size_pt = 10.0 if is_ieee else (9.5 if two_column else 10.5)
-    max_fig_width = 3.2 if two_column else 5.5
-    caption_size = 8.5 if two_column else 9.5
+    max_fig_width = 3.48 if is_ieeetran else (3.2 if two_column else 5.5)
+    caption_size = 10.0 if is_ieeetran else (8.5 if two_column else 9.5)
 
-    for block in blocks:
+    idx = 0
+    n_blocks = len(blocks)
+    while idx < n_blocks:
+        block = blocks[idx]
         if isinstance(block, HeadingBlock):
             if block.level == 2:
                 sub_index += 1
                 subsub_index = 0
-                if is_ieee:
+                if is_ieeetran:
+                    title_text = (
+                        format_ieeetran_heading_2(sub_index, block.title)
+                        if numbered
+                        else block.title
+                    )
+                elif is_ieee_conf:
                     title_text = (
                         format_ieee_heading_2(sub_index, block.title) if numbered else block.title
                     )
@@ -892,8 +1011,9 @@ def render_blocks_to_docx(
                         f"{section_index}.{sub_index} {block.title}" if numbered else block.title
                     )
                 h_para = document.add_heading(title_text, level=2)
-                h_para.paragraph_format.space_before = Pt(8 if two_column else 10)
-                h_para.paragraph_format.space_after = Pt(2 if two_column else 3)
+                h_para.paragraph_format.space_before = Pt(10 if is_ieeetran else (8 if two_column else 10))
+                h_para.paragraph_format.space_after = Pt(4 if is_ieeetran else (2 if two_column else 3))
+                h_para.paragraph_format.first_line_indent = Pt(0)
                 h_para.paragraph_format.keep_with_next = True
                 _ensure_runs_font(
                     h_para,
@@ -904,7 +1024,51 @@ def render_blocks_to_docx(
                 )
             else:
                 subsub_index += 1
-                if is_ieee:
+                if is_ieeetran:
+                    title_text = (
+                        format_ieeetran_heading_3(subsub_index, block.title)
+                        if numbered
+                        else f"{block.title.rstrip(':')}:"
+                    )
+                    # In IEEEtran (2607.01904v3.pdf), level-3 headings are 2em-indented italic run-in labels
+                    if idx + 1 < n_blocks and isinstance(blocks[idx + 1], ParagraphBlock):
+                        next_para = blocks[idx + 1]
+                        assert isinstance(next_para, ParagraphBlock)
+                        p = document.add_paragraph()
+                        p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+                        p.paragraph_format.line_spacing = Pt(12.0)
+                        p.paragraph_format.first_line_indent = Pt(20.0)
+                        p.paragraph_format.space_before = Pt(3)
+                        p.paragraph_format.space_after = Pt(0.5)
+                        run_in_spans = [
+                            InlineSpan(kind="italic", content=title_text),
+                            InlineSpan(kind="text", content=" "),
+                        ] + next_para.spans
+                        _render_spans_to_docx_paragraph(
+                            p,
+                            run_in_spans,
+                            academic_font,
+                            size_pt=body_size_pt,
+                            footnote_callback=footnote_callback,
+                        )
+                        idx += 2
+                        continue
+                    h_para = document.add_heading(title_text, level=3)
+                    h_para.paragraph_format.first_line_indent = Pt(20.0)
+                    h_para.paragraph_format.space_before = Pt(4)
+                    h_para.paragraph_format.space_after = Pt(1)
+                    h_para.paragraph_format.keep_with_next = True
+                    _ensure_runs_font(
+                        h_para,
+                        academic_font,
+                        bold=False,
+                        italic=True,
+                        size_pt=h3_size_pt,
+                    )
+                    idx += 1
+                    continue
+
+                if is_ieee_conf:
                     title_text = (
                         format_ieee_heading_3(subsub_index, block.title)
                         if numbered
@@ -935,34 +1099,100 @@ def render_blocks_to_docx(
             )
             p = document.add_paragraph()
             if is_table_caption:
+                if is_ieeetran:
+                    if table_counter is not None:
+                        table_counter[0] += 1
+                        t_num = table_counter[0]
+                    else:
+                        t_num = 1
+                    prefix, title_part = format_ieeetran_table_caption(t_num, plain_text)
+                    formatted_cap = f"{prefix} {title_part}" if title_part else prefix
+                    p.paragraph_format.alignment = (
+                        WD_ALIGN_PARAGRAPH.CENTER
+                        if len(formatted_cap) <= 50
+                        else WD_ALIGN_PARAGRAPH.LEFT
+                    )
+                    p.paragraph_format.first_line_indent = Pt(0)
+                    p.paragraph_format.line_spacing = Pt(12.0)
+                    p.paragraph_format.keep_with_next = True
+                    p.paragraph_format.space_before = Pt(6)
+                    p.paragraph_format.space_after = Pt(3)
+                    _render_spans_to_docx_paragraph(
+                        p,
+                        [InlineSpan(kind="text", content=formatted_cap)],
+                        academic_font,
+                        size_pt=caption_size,
+                        footnote_callback=footnote_callback,
+                    )
+                    idx += 1
+                    continue
                 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
                 p.paragraph_format.keep_with_next = True
                 p.paragraph_format.space_before = Pt(6)
                 p.paragraph_format.space_after = Pt(2)
+            elif is_ieeetran:
+                p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+                p.paragraph_format.line_spacing = Pt(12.0)
+                p.paragraph_format.first_line_indent = Pt(10.0)
+                p.paragraph_format.space_after = Pt(0.5)
+                pub_split = _split_publication_statement(plain_text)
+                if pub_split is not None and not any(
+                    s.kind in ("bold", "bold_italic", "math") for s in block.spans
+                ):
+                    pub_label, pub_rest = pub_split
+                    pub_spans = [InlineSpan(kind="bold", content=pub_label)]
+                    if pub_rest:
+                        pub_spans.append(InlineSpan(kind="text", content=f" {pub_rest}"))
+                    _render_spans_to_docx_paragraph(
+                        p,
+                        pub_spans,
+                        academic_font,
+                        size_pt=body_size_pt,
+                        footnote_callback=footnote_callback,
+                    )
+                    idx += 1
+                    continue
             else:
                 p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
                 p.paragraph_format.line_spacing = 1.12 if two_column else 1.15
                 p.paragraph_format.space_after = Pt(4 if two_column else 6)
-            _render_spans_to_docx_paragraph(p, block.spans, academic_font, size_pt=body_size_pt)
+            _render_spans_to_docx_paragraph(
+                p,
+                block.spans,
+                academic_font,
+                size_pt=body_size_pt,
+                footnote_callback=footnote_callback,
+            )
 
         elif isinstance(block, ListBlock):
             style_name = "List Number" if block.ordered else "List Bullet"
             for _item_idx, item_spans in enumerate(block.items, start=block.start_num):
                 p = document.add_paragraph(style=style_name)
-                p.paragraph_format.space_after = Pt(2)
+                p.paragraph_format.space_after = Pt(1 if is_ieeetran else 2)
                 p.paragraph_format.space_before = Pt(1)
-                p.paragraph_format.line_spacing = 1.1
-                _render_spans_to_docx_paragraph(p, item_spans, academic_font, size_pt=body_size_pt)
+                p.paragraph_format.line_spacing = Pt(12.0) if is_ieeetran else 1.1
+                _render_spans_to_docx_paragraph(
+                    p,
+                    item_spans,
+                    academic_font,
+                    size_pt=body_size_pt,
+                    footnote_callback=footnote_callback,
+                )
 
         elif isinstance(block, BlockquoteBlock):
             p = document.add_paragraph()
             p.paragraph_format.left_indent = Inches(0.25 if two_column else 0.4)
             p.paragraph_format.right_indent = Inches(0.25 if two_column else 0.4)
-            p.paragraph_format.line_spacing = 1.12 if two_column else 1.15
+            p.paragraph_format.line_spacing = Pt(12.0) if is_ieeetran else (1.12 if two_column else 1.15)
             p.paragraph_format.space_before = Pt(3 if two_column else 4)
             p.paragraph_format.space_after = Pt(4 if two_column else 6)
             _render_spans_to_docx_paragraph(
-                p, block.spans, academic_font, force_italic=True, size_pt=body_size_pt
+                p,
+                block.spans,
+                academic_font,
+                force_italic=True,
+                size_pt=body_size_pt,
+                footnote_callback=footnote_callback,
             )
 
         elif isinstance(block, CodeBlock):
@@ -991,17 +1221,30 @@ def render_blocks_to_docx(
                 two_column=two_column,
                 status=block.rendering_status,
                 error_msg=block.validation_error,
+                col_width_in=3.48 if is_ieeetran else None,
+                num_size_pt=10.0 if is_ieeetran else None,
             )
 
         elif isinstance(block, TableBlock):
+            num_cols = max([len(block.headers)] + [len(r) for r in block.rows] + [1])
+            is_wide_table = is_ieeetran and num_cols >= 6
+            if is_wide_table:
+                _switch_docx_columns(document, num_cols=1)
             _render_table_to_docx(
                 document,
                 block.headers,
                 block.rows,
                 academic_font,
-                max_width_in=3.2 if two_column else 6.0,
-                font_size_pt=8.5 if two_column else 9.5,
+                max_width_in=(
+                    7.14
+                    if is_wide_table
+                    else (3.48 if is_ieeetran else (3.2 if two_column else 6.0))
+                ),
+                font_size_pt=9.0 if is_ieeetran else (8.5 if two_column else 9.5),
+                booktabs=is_ieeetran,
             )
+            if is_wide_table:
+                _switch_docx_columns(document, num_cols=2, space_twips=240)
 
         elif isinstance(block, FigureBlock):
             fig_obj = (figure_lookup or {}).get(block.src)
@@ -1014,7 +1257,21 @@ def render_blocks_to_docx(
                 img_src = block.src
                 caption_text = block.caption
 
-            fig_w = 6.2 if is_full else max_fig_width
+            if is_ieeetran:
+                if figure_counter is not None:
+                    figure_counter[0] += 1
+                    f_num = figure_counter[0]
+                else:
+                    f_num = 1
+                if not re.match(r"^Fig\.\s*\d+:", caption_text.strip()):
+                    caption_text = format_ieeetran_figure_caption(f_num, caption_text)
+
+            if is_ieeetran and is_full:
+                _switch_docx_columns(document, num_cols=1)
+                fig_w = 7.14
+            else:
+                fig_w = 6.2 if is_full else max_fig_width
+
             _render_figure_src_to_docx(
                 document,
                 img_src,
@@ -1023,24 +1280,44 @@ def render_blocks_to_docx(
                 max_width_in=fig_w,
                 caption_size_pt=caption_size,
                 figure_lookup=figure_lookup,
+                ieeetran_caption=is_ieeetran,
             )
+            if is_ieeetran and is_full:
+                _switch_docx_columns(document, num_cols=2, space_twips=240)
 
         elif isinstance(block, ChartBlock):
-            chart_bytes = render_academic_chart_from_spec(block.spec)
+            is_full_chart = "panels" in block.spec.lower() or "full_width: true" in block.spec.lower()
+            chart_bytes = render_academic_chart_from_spec(block.spec, full_width=is_full_chart)
             if chart_bytes:
                 caption = "Figure: Quantitative Benchmark Results"
                 for c_line in block.spec.split("\n"):
                     if c_line.strip().lower().startswith("title:"):
                         caption = f"Figure: {c_line.split(':', 1)[1].strip()}"
                         break
+                if is_ieeetran:
+                    if figure_counter is not None:
+                        figure_counter[0] += 1
+                        f_num = figure_counter[0]
+                    else:
+                        f_num = 1
+                    caption = format_ieeetran_figure_caption(f_num, caption)
+                if is_ieeetran and is_full_chart:
+                    _switch_docx_columns(document, num_cols=1)
+                    chart_w = 7.10
+                else:
+                    chart_w = 6.2 if is_full_chart else max_fig_width
                 _render_figure_bytes_to_docx(
                     document,
                     chart_bytes,
                     caption,
                     academic_font,
-                    max_width_in=max_fig_width,
+                    max_width_in=chart_w,
                     caption_size_pt=caption_size,
+                    ieeetran_caption=is_ieeetran,
                 )
+                if is_ieeetran and is_full_chart:
+                    _switch_docx_columns(document, num_cols=2, space_twips=240)
+        idx += 1
 
     return equation_counter
 
@@ -1053,6 +1330,8 @@ def _render_numbered_equation_to_docx(
     two_column: bool = False,
     status: Literal["ok", "warning", "error"] = "ok",
     error_msg: str | None = None,
+    col_width_in: float | None = None,
+    num_size_pt: float | None = None,
 ) -> None:
     """Render a display equation centered within the column with right-aligned (N) in Word."""
     if not equation_number:
@@ -1070,15 +1349,28 @@ def _render_numbered_equation_to_docx(
         )
         return
 
-    # IEEE 2-column: column width is 3.5 in -> Math cell: 3.0 in, Number cell: 0.45 in
-    # Single column: column width is 6.5 in -> Math cell: 5.8 in, Number cell: 0.7 in
-    col_math_in = 3.0 if two_column else 5.8
-    col_num_in = 0.45 if two_column else 0.7
-    total_twips = int((col_math_in + col_num_in) * 1440)
+    # IEEE 2-column: column width is 3.48 in (IEEEtran) or 3.45 in (conference)
+    if col_width_in is not None:
+        col_num_in = 0.34
+        col_math_in = max(1.0, col_width_in - col_num_in)
+    else:
+        col_math_in = 3.05 if two_column else 5.8
+        col_num_in = 0.40 if two_column else 0.7
+    math_twips = int(col_math_in * 1440)
+    num_twips = int(col_num_in * 1440)
+    total_twips = math_twips + num_twips
 
     tbl = document.add_table(rows=1, cols=2)
     tbl.autofit = False
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+
+    # Update tblGrid so LibreOffice and Word honor asymmetric fixed column widths
+    tblGrid = tbl._tbl.find(qn("w:tblGrid"))
+    if tblGrid is not None:
+        grid_cols = tblGrid.findall(qn("w:gridCol"))
+        if len(grid_cols) == 2:
+            grid_cols[0].set(qn("w:w"), str(math_twips))
+            grid_cols[1].set(qn("w:w"), str(num_twips))
 
     tblPr = tbl._tbl.tblPr
     tblPr.append(parse_xml(f'<w:tblW {nsdecls("w")} w:w="{total_twips}" w:type="dxa"/>'))
@@ -1118,26 +1410,57 @@ def _render_numbered_equation_to_docx(
 
     p_math = cell_math.paragraphs[0]
     p_math.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_math.paragraph_format.line_spacing = 1.0
     p_math.paragraph_format.space_before = Pt(2)
     p_math.paragraph_format.space_after = Pt(2)
-    _render_math_to_docx(
-        p_math,
-        latex_str,
-        font_name,
-        is_display=True,
-        status=status,
-        error_msg=error_msg,
+
+    # Split multiline aligned/gather/split equations into stacked OMML lines so they fit 2-col width
+    clean_eq = latex_str.strip()
+    env_m = re.match(
+        r"^(?:\$\$|\\\[)?\s*\\begin\{(align|aligned|gather|split|multline)\*?\}([\s\S]*?)\\end\{\1\*?\}\s*(?:\$\$|\\\])?$",
+        clean_eq,
     )
+    if env_m and r"\\" in env_m.group(2):
+        eq_lines = [
+            re.sub(r"&", " ", ln).strip()
+            for ln in env_m.group(2).split(r"\\")
+            if ln.strip()
+        ]
+        for l_idx, eq_line in enumerate(eq_lines):
+            target_p = p_math if l_idx == 0 else cell_math.add_paragraph()
+            target_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            target_p.paragraph_format.line_spacing = 1.0
+            target_p.paragraph_format.space_before = Pt(1)
+            target_p.paragraph_format.space_after = Pt(1)
+            _render_math_to_docx(
+                target_p,
+                eq_line,
+                font_name,
+                is_display=True,
+                status=status,
+                error_msg=error_msg,
+            )
+    else:
+        _render_math_to_docx(
+            p_math,
+            latex_str,
+            font_name,
+            is_display=True,
+            status=status,
+            error_msg=error_msg,
+        )
 
     p_num = cell_num.paragraphs[0]
     p_num.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    p_num.paragraph_format.line_spacing = 1.0
     p_num.paragraph_format.space_before = Pt(2)
     p_num.paragraph_format.space_after = Pt(2)
     clean_num = equation_number.strip("()")
     r_num = p_num.add_run(f"({clean_num})")
     r_num.font.name = font_name
-    r_num.font.size = Pt(9.5 if two_column else 10.0)
+    r_num.font.size = Pt(num_size_pt if num_size_pt is not None else (9.5 if two_column else 10.0))
     r_num.font.color.rgb = RGBColor(0, 0, 0)
+    _apply_font_to_run(r_num, font_name)
 
 
 def _render_math_to_docx(
@@ -1164,15 +1487,27 @@ def _render_spans_to_docx_paragraph(
     font_name: str,
     force_italic: bool = False,
     size_pt: float = 10.5,
+    footnote_callback: Any | None = None,
 ) -> None:
     pure_black = RGBColor(0, 0, 0)
     for span in spans:
         if span.kind == "math":
             _render_math_to_docx(paragraph, span.content, font_name, is_display=False)
             continue
+        if span.kind == "footnote_ref":
+            if footnote_callback is not None:
+                footnote_callback(paragraph, span.content)
+            else:
+                run = paragraph.add_run(span.content)
+                run.font.name = font_name
+                run.font.size = Pt(max(6.0, size_pt * 0.7))
+                run.font.superscript = True
+                run.font.color.rgb = pure_black
+                _apply_font_to_run(run, font_name)
+            continue
 
         run = paragraph.add_run(span.content)
-        span_font = "Consolas" if span.kind == "code" else font_name
+        span_font = "Courier New" if span.kind == "code" else font_name
         run.font.name = span_font
         code_size = max(8.0, size_pt - 1.0)
         run.font.size = Pt(code_size) if span.kind == "code" else Pt(size_pt)
@@ -1258,12 +1593,14 @@ def _render_table_to_docx(
     font_name: str,
     max_width_in: float = 6.0,
     font_size_pt: float = 9.5,
+    booktabs: bool = False,
 ) -> None:
     try:
         all_rows = [headers] + rows
         num_cols = max(len(r) for r in all_rows)
         table = document.add_table(rows=len(all_rows), cols=num_cols)
-        table.style = "Table Grid"
+        if not booktabs:
+            table.style = "Table Grid"
         table.autofit = False
         table.alignment = WD_TABLE_ALIGNMENT.CENTER
 
@@ -1272,30 +1609,98 @@ def _render_table_to_docx(
         tblPr.append(parse_xml(f'<w:tblW {nsdecls("w")} w:w="{total_twips}" w:type="dxa"/>'))
         tblPr.append(parse_xml(f'<w:tblLayout {nsdecls("w")} w:type="fixed"/>'))
 
+        if booktabs:
+            # Booktabs rules: 0.8pt (sz="6") top/bottom, zero vertical/inside borders
+            tblBorders = parse_xml(
+                f"<w:tblBorders {nsdecls('w')}>"
+                '<w:top w:val="single" w:sz="6" w:space="0" w:color="000000"/>'
+                '<w:left w:val="none"/>'
+                '<w:bottom w:val="single" w:sz="6" w:space="0" w:color="000000"/>'
+                '<w:right w:val="none"/>'
+                '<w:insideH w:val="none"/>'
+                '<w:insideV w:val="none"/>'
+                "</w:tblBorders>"
+            )
+            tblPr.append(tblBorders)
+            tblCellMar = parse_xml(
+                f"<w:tblCellMar {nsdecls('w')}>"
+                '<w:top w:w="28" w:type="dxa"/>'
+                '<w:left w:w="40" w:type="dxa"/>'
+                '<w:bottom w:w="28" w:type="dxa"/>'
+                '<w:right w:w="40" w:type="dxa"/>'
+                "</w:tblCellMar>"
+            )
+            tblPr.append(tblCellMar)
+
         col_widths_in = _compute_proportional_col_widths(all_rows, num_cols, max_width_in)
-        eff_font_pt = min(font_size_pt, 7.5) if (max_width_in < 4.0 and num_cols >= 5) else font_size_pt
+        tblGrid = table._tbl.find(qn("w:tblGrid"))
+        if tblGrid is not None:
+            grid_cols = tblGrid.findall(qn("w:gridCol"))
+            for c_idx, gc in enumerate(grid_cols):
+                if c_idx < len(col_widths_in):
+                    gc.set(qn("w:w"), str(int(col_widths_in[c_idx] * 1440)))
+        eff_font_pt = (
+            font_size_pt
+            if booktabs
+            else (min(font_size_pt, 7.5) if (max_width_in < 4.0 and num_cols >= 5) else font_size_pt)
+        )
+
+        # Detect right-aligned numeric columns for booktabs tables
+        col_is_numeric: list[bool] = []
+        for c_idx in range(num_cols):
+            data_vals = [r[c_idx].strip() for r in rows if c_idx < len(r) and r[c_idx].strip()]
+            col_is_numeric.append(
+                bool(data_vals)
+                and c_idx > 0
+                and sum(1 for v in data_vals if _is_numeric_table_cell(v)) >= max(1, len(data_vals) // 2 + 1)
+            )
 
         for r_idx, row in enumerate(all_rows):
             for c_idx, cell_text in enumerate(row):
                 if c_idx < num_cols:
                     cell = table.cell(r_idx, c_idx)
-                    cell.text = cell_text
+                    cell.text = ""
                     cw_in = col_widths_in[c_idx]
                     cell.width = Inches(cw_in)
                     tcPr = cell._tc.get_or_add_tcPr()
                     tcPr.append(
                         parse_xml(f'<w:tcW {nsdecls("w")} w:w="{int(cw_in * 1440)}" w:type="dxa"/>')
                     )
-                    for p in cell.paragraphs:
+                    if booktabs and r_idx == 0:
+                        # 0.5pt (sz="4") midrule under header row
+                        tcPr.append(
+                            parse_xml(
+                                f"<w:tcBorders {nsdecls('w')}>"
+                                '<w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/>'
+                                "</w:tcBorders>"
+                            )
+                        )
+                    p = cell.paragraphs[0]
+                    if booktabs:
+                        p.paragraph_format.alignment = (
+                            WD_ALIGN_PARAGRAPH.RIGHT
+                            if col_is_numeric[c_idx]
+                            else WD_ALIGN_PARAGRAPH.LEFT
+                        )
+                        p.paragraph_format.first_line_indent = Pt(0)
+                        p.paragraph_format.space_before = Pt(1.5 if r_idx == 0 else 0.5)
+                        p.paragraph_format.space_after = Pt(2.0 if r_idx == 0 else 0.5)
+                        p.paragraph_format.line_spacing = Pt(10.0)
+                        spans = parse_inline_spans(cell_text.strip())
+                        _render_spans_to_docx_paragraph(
+                            p, spans, font_name, size_pt=eff_font_pt
+                        )
+                    else:
                         p.paragraph_format.space_before = Pt(2)
                         p.paragraph_format.space_after = Pt(2)
                         p.paragraph_format.line_spacing = 1.05
-                        for r in p.runs:
-                            r.font.name = font_name
-                            r.font.size = Pt(eff_font_pt)
-                            r.font.color.rgb = RGBColor(0, 0, 0)
-                            if r_idx == 0:
-                                r.font.bold = True
+                        r = p.add_run(cell_text)
+                        r.font.name = font_name
+                        r.font.size = Pt(eff_font_pt)
+                        r.font.color.rgb = RGBColor(0, 0, 0)
+                        if r_idx == 0:
+                            r.font.bold = True
+                        _apply_font_to_run(r, font_name)
     except Exception as exc:
         logger.warning("Failed to render table to DOCX: %s", exc)
 
@@ -1307,10 +1712,11 @@ def _render_figure_bytes_to_docx(
     font_name: str,
     max_width_in: float = 5.5,
     caption_size_pt: float = 9.5,
+    ieeetran_caption: bool = False,
 ) -> None:
     try:
         max_w_pt = max_width_in * 72.0
-        max_h_pt = 320.0 if max_width_in > 4.0 else 230.0
+        max_h_pt = 420.0 if max_width_in > 4.0 else 330.0
         processed = process_image_for_document(
             img_bytes, max_width_pt=max_w_pt, max_height_pt=max_h_pt
         )
@@ -1321,6 +1727,8 @@ def _render_figure_bytes_to_docx(
 
             p = document.add_paragraph()
             p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p.paragraph_format.first_line_indent = Pt(0)
+            p.paragraph_format.line_spacing = 1.0
             p.paragraph_format.space_before = Pt(6)
             p.paragraph_format.space_after = Pt(2)
             p.paragraph_format.keep_with_next = True
@@ -1328,14 +1736,31 @@ def _render_figure_bytes_to_docx(
             run.add_picture(buf, width=Inches(target_w_in), height=Inches(target_h_in))
 
             caption_p = document.add_paragraph()
-            caption_p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            caption_p.paragraph_format.space_before = Pt(2)
-            caption_p.paragraph_format.space_after = Pt(3)
-            c_run = caption_p.add_run(caption)
-            c_run.font.name = font_name
-            c_run.font.size = Pt(caption_size_pt)
-            c_run.font.italic = True
-            c_run.font.color.rgb = RGBColor(0x33, 0x33, 0x33)
+            if ieeetran_caption:
+                caption_p.paragraph_format.alignment = (
+                    WD_ALIGN_PARAGRAPH.CENTER
+                    if len(caption.strip()) <= 50
+                    else WD_ALIGN_PARAGRAPH.LEFT
+                )
+                caption_p.paragraph_format.first_line_indent = Pt(0)
+                caption_p.paragraph_format.line_spacing = Pt(12.0)
+                caption_p.paragraph_format.space_before = Pt(3)
+                caption_p.paragraph_format.space_after = Pt(6)
+                _render_spans_to_docx_paragraph(
+                    caption_p,
+                    parse_inline_spans(caption),
+                    font_name,
+                    size_pt=caption_size_pt,
+                )
+            else:
+                caption_p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                caption_p.paragraph_format.space_before = Pt(2)
+                caption_p.paragraph_format.space_after = Pt(3)
+                c_run = caption_p.add_run(caption)
+                c_run.font.name = font_name
+                c_run.font.size = Pt(caption_size_pt)
+                c_run.font.italic = True
+                c_run.font.color.rgb = RGBColor(0x33, 0x33, 0x33)
             return
     except Exception as exc:
         logger.warning("Failed to render figure bytes to DOCX: %s", exc)
@@ -1355,6 +1780,7 @@ def _render_figure_src_to_docx(
     max_width_in: float = 5.5,
     caption_size_pt: float = 9.5,
     figure_lookup: dict[str, Any] | None = None,
+    ieeetran_caption: bool = False,
 ) -> None:
     img_bytes = decode_image_source(img_src)
     if img_bytes is None and figure_lookup and img_src in figure_lookup:
@@ -1369,6 +1795,7 @@ def _render_figure_src_to_docx(
             font_name,
             max_width_in=max_width_in,
             caption_size_pt=caption_size_pt,
+            ieeetran_caption=ieeetran_caption,
         )
     else:
         p = document.add_paragraph()
@@ -1478,7 +1905,7 @@ def setup_reportlab_academic_fonts() -> str:
     return "Times-Roman"
 
 
-_INLINE_MATH_CACHE: dict[str, str] = {}
+_INLINE_MATH_CACHE: dict[tuple[str, str], str] = {}
 _INLINE_MATH_DIR: tempfile.TemporaryDirectory[str] | None = None
 
 
@@ -1488,16 +1915,18 @@ def _sanitize_mathtext_str(clean: str) -> str:
     s = re.sub(r"\\ge\b", r"\\geq", s)
     s = re.sub(r"\\le\b", r"\\leq", s)
     s = re.sub(r"\\ne\b", r"\\neq", s)
+    s = re.sub(r"\\qquad\b", r"\\;\\;", s)
+    s = re.sub(r"\\quad\b", r"\\;", s)
     s = re.sub(r"\\text\{([^}]+)\}", r"\\rm{\1}", s)
     s = s.replace(r"\text", r"\rm").replace(r"\parallel", r"\Vert")
-    if s.startswith(r"\begin{aligned}") and s.endswith(r"\end{aligned}"):
-        s = s.replace(r"\begin{aligned}", "").replace(r"\end{aligned}", "")
+    s = re.sub(r"\\begin\{(?:align|aligned|gather|split|multline)\*?\}", "", s)
+    s = re.sub(r"\\end\{(?:align|aligned|gather|split|multline)\*?\}", "", s)
     s = re.sub(r"&=", "=", s)
     s = re.sub(r"&", " ", s)
-    return s
+    return s.strip()
 
 
-def _get_inline_math_img_tag(latex: str) -> str:
+def _get_inline_math_img_tag(latex: str, math_fontset: str = "stix") -> str:
     global _INLINE_MATH_DIR
     clean = latex.strip()
     if clean.startswith("$") and clean.endswith("$") and len(clean) > 2:
@@ -1505,8 +1934,9 @@ def _get_inline_math_img_tag(latex: str) -> str:
     elif clean.startswith(r"\(") and clean.endswith(r"\)") and len(clean) > 4:
         clean = clean[2:-2].strip()
 
-    if clean in _INLINE_MATH_CACHE:
-        return _INLINE_MATH_CACHE[clean]
+    cache_key = (math_fontset, clean)
+    if cache_key in _INLINE_MATH_CACHE:
+        return _INLINE_MATH_CACHE[cache_key]
 
     if _INLINE_MATH_DIR is None:
         _INLINE_MATH_DIR = tempfile.TemporaryDirectory(prefix="resbud_inline_math_")
@@ -1516,14 +1946,18 @@ def _get_inline_math_img_tag(latex: str) -> str:
         if not (mathtext_str.startswith("$") and mathtext_str.endswith("$")):
             mathtext_str = f"${mathtext_str}$"
 
-        fig = plt.figure()
-        fig.patch.set_alpha(0.0)
-        fig.text(0.5, 0.5, mathtext_str, fontsize=10, ha="center", va="center")
-        buf = io.BytesIO()
-        fig.savefig(
-            buf, format="png", dpi=300, transparent=True, bbox_inches="tight", pad_inches=0.01
-        )
-        plt.close(fig)
+        rc: dict[Any, Any] = {"mathtext.fontset": math_fontset}
+        if math_fontset == "cm":
+            rc["font.family"] = "serif"
+        with plt.rc_context(rc):
+            fig = plt.figure()
+            fig.patch.set_alpha(0.0)
+            fig.text(0.5, 0.5, mathtext_str, fontsize=10, ha="center", va="center")
+            buf = io.BytesIO()
+            fig.savefig(
+                buf, format="png", dpi=300, transparent=True, bbox_inches="tight", pad_inches=0.01
+            )
+            plt.close(fig)
         buf.seek(0)
         with PILImage.open(buf) as pil_img:
             w_px, h_px = pil_img.size
@@ -1541,17 +1975,19 @@ def _get_inline_math_img_tag(latex: str) -> str:
                 h_pt = max_h
                 w_pt = w_pt * scale
 
-        file_path = os.path.join(_INLINE_MATH_DIR.name, f"math_{abs(hash(clean))}.png")
+        file_path = os.path.join(
+            _INLINE_MATH_DIR.name, f"math_{math_fontset}_{abs(hash(clean))}.png"
+        )
         with open(file_path, "wb") as f:
             f.write(buf.getvalue())
 
         valign = -2
         tag = f'<img src="{file_path}" width="{w_pt:.1f}" height="{h_pt:.1f}" valign="{valign}"/>'
-        _INLINE_MATH_CACHE[clean] = tag
+        _INLINE_MATH_CACHE[cache_key] = tag
         return tag
     except Exception:
         fallback = f"<i>{html.escape(clean)}</i>"
-        _INLINE_MATH_CACHE[clean] = fallback
+        _INLINE_MATH_CACHE[cache_key] = fallback
         return fallback
 
 
@@ -1562,6 +1998,7 @@ def _render_math_to_pdf_flowable(
     error_msg: str | None = None,
     max_width: float = 460.0,
     equation_number: str | None = None,
+    math_fontset: str = "stix",
 ) -> Any:
     """Render a LaTeX display equation into a centered high-DPI image flowable or table."""
     clean = latex.strip()
@@ -1616,25 +2053,40 @@ def _render_math_to_pdf_flowable(
             else:
                 inner_flowable = Paragraph(f"<i>{html.escape(clean)}</i>", styles["MathBlock"])
         else:
-            # Mathtext preprocessing
-            mathtext_str = _sanitize_mathtext_str(clean)
-            if not (mathtext_str.startswith("$") and mathtext_str.endswith("$")):
-                mathtext_str = f"${mathtext_str}$"
+            # Render single-line or multiline aligned equations as stacked crisp images
+            sanitized_full = _sanitize_mathtext_str(clean)
+            eq_lines = [ln.strip() for ln in re.split(r"\\\\", sanitized_full) if ln.strip()]
+            if not eq_lines:
+                eq_lines = [sanitized_full]
 
-            try:
-                fig = plt.figure()
-                fig.patch.set_alpha(0.0)
-                fig.text(0.5, 0.5, mathtext_str, fontsize=12, ha="center", va="center")
-                buf = io.BytesIO()
-                fig.savefig(
-                    buf,
-                    format="png",
-                    dpi=300,
-                    transparent=True,
-                    bbox_inches="tight",
-                    pad_inches=0.03,
-                )
-                plt.close(fig)
+            def _render_mathtext_img(line_tex: str) -> RLImage:
+                m_str = line_tex
+                if not (m_str.startswith("$") and m_str.endswith("$")):
+                    m_str = f"${m_str}$"
+                rc_disp: dict[Any, Any] = {"mathtext.fontset": math_fontset}
+                if math_fontset == "cm":
+                    rc_disp["font.family"] = "serif"
+                with plt.rc_context(rc_disp):
+                    fig = plt.figure()
+                    fig.patch.set_alpha(0.0)
+                    fig.text(
+                        0.5,
+                        0.5,
+                        m_str,
+                        fontsize=10.5 if math_fontset == "cm" else 12,
+                        ha="center",
+                        va="center",
+                    )
+                    buf = io.BytesIO()
+                    fig.savefig(
+                        buf,
+                        format="png",
+                        dpi=300,
+                        transparent=True,
+                        bbox_inches="tight",
+                        pad_inches=0.03,
+                    )
+                    plt.close(fig)
                 buf.seek(0)
                 with PILImage.open(buf) as pil_img:
                     w_px, h_px = pil_img.size
@@ -1647,7 +2099,27 @@ def _render_math_to_pdf_flowable(
                 buf.seek(0)
                 img = RLImage(buf, width=w_pt, height=h_pt)
                 img.hAlign = "CENTER"
-                inner_flowable = img
+                return img
+
+            try:
+                if len(eq_lines) == 1:
+                    inner_flowable = _render_mathtext_img(eq_lines[0])
+                else:
+                    line_rows = [[_render_mathtext_img(ln)] for ln in eq_lines]
+                    t_lines = Table(line_rows, hAlign="CENTER")
+                    t_lines.setStyle(
+                        TableStyle(
+                            [
+                                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                                ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                                ("TOPPADDING", (0, 0), (-1, -1), 1),
+                                ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+                            ]
+                        )
+                    )
+                    inner_flowable = t_lines
             except Exception:
                 warn_text = (
                     f'<font color="#CC0000"><b>[Warning: Unsupported mathematical syntax]</b></font> '
@@ -1661,8 +2133,8 @@ def _render_math_to_pdf_flowable(
         num_style = ParagraphStyle(
             "EqNumRight",
             parent=base_style,
-            fontName="Times-Roman" if "Times-Roman" in styles else "Helvetica",
-            fontSize=9.5,
+            fontName=base_style.fontName,
+            fontSize=10.0 if math_fontset == "cm" else 9.5,
             alignment=2,  # Right-aligned
         )
         num_p = Paragraph(f"({clean_num})", num_style)
@@ -1685,15 +2157,23 @@ def _render_math_to_pdf_flowable(
     return inner_flowable
 
 
-def spans_to_reportlab_html(spans: list[InlineSpan]) -> str:
+def spans_to_reportlab_html(
+    spans: list[InlineSpan],
+    math_fontset: str = "stix",
+    footnote_ids_out: list[str] | None = None,
+) -> str:
     """Convert typed inline spans to safe ReportLab XML/HTML markup."""
     parts: list[str] = []
     for span in spans:
         escaped = html.escape(span.content)
         if span.kind == "math":
-            parts.append(_get_inline_math_img_tag(span.content))
+            parts.append(_get_inline_math_img_tag(span.content, math_fontset=math_fontset))
+        elif span.kind == "footnote_ref":
+            if footnote_ids_out is not None:
+                footnote_ids_out.append(span.content)
+            parts.append(f"<sup>{escaped}</sup>")
         elif span.kind == "code":
-            parts.append(f"<code>{escaped}</code>")
+            parts.append(f"<font face='Courier' size='8.5'>{escaped}</font>")
         elif span.kind == "bold":
             parts.append(f"<b>{escaped}</b>")
         elif span.kind == "italic":
@@ -1717,37 +2197,121 @@ def render_blocks_to_pdf(
     two_column: bool = False,
     figure_lookup: dict[str, Any] | None = None,
     equation_counter: int = 1,
+    template_id: str = "default",
+    figure_counter: list[int] | None = None,
+    table_counter: list[int] | None = None,
+    full_width_figure_handler: Any | None = None,
+    full_width_table_handler: Any | None = None,
 ) -> int:
     """Render structured Markdown blocks into a ReportLab PDF story with hierarchical numbering."""
     sub_index = 0
     subsub_index = 0
+    is_ieeetran = template_id == IEEETRAN_TEMPLATE_ID
+    math_fontset = "cm" if is_ieeetran else "stix"
 
-    for block in blocks:
+    idx = 0
+    n_blocks = len(blocks)
+    while idx < n_blocks:
+        block = blocks[idx]
         if isinstance(block, HeadingBlock):
             if block.level == 2:
                 sub_index += 1
                 subsub_index = 0
-                title_text = (
-                    f"{section_index}.{sub_index} {block.title}" if numbered else block.title
-                )
+                if is_ieeetran:
+                    title_text = (
+                        format_ieeetran_heading_2(sub_index, block.title)
+                        if numbered
+                        else block.title
+                    )
+                else:
+                    title_text = (
+                        f"{section_index}.{sub_index} {block.title}" if numbered else block.title
+                    )
                 story.append(Paragraph(html.escape(title_text), styles["Heading2"]))
             else:
                 subsub_index += 1
-                title_text = (
-                    f"{section_index}.{sub_index}.{subsub_index} {block.title}"
-                    if numbered
-                    else block.title
-                )
-                story.append(Paragraph(html.escape(title_text), styles["Heading3"]))
+                if is_ieeetran:
+                    title_text = (
+                        format_ieeetran_heading_3(subsub_index, block.title)
+                        if numbered
+                        else f"{block.title.rstrip(':')}:"
+                    )
+                    if idx + 1 < n_blocks and isinstance(blocks[idx + 1], ParagraphBlock):
+                        next_para = blocks[idx + 1]
+                        assert isinstance(next_para, ParagraphBlock)
+                        fn_ids: list[str] = []
+                        body_html = spans_to_reportlab_html(
+                            next_para.spans,
+                            math_fontset=math_fontset,
+                            footnote_ids_out=fn_ids,
+                        )
+                        merged_html = f"<i>{html.escape(title_text)}</i> {body_html}"
+                        p_style = styles.get("BodyRunIn", styles["Body"])
+                        p_flow = Paragraph(merged_html, p_style)
+                        if fn_ids:
+                            p_flow._resbud_footnote_ids = fn_ids
+                        story.append(p_flow)
+                        idx += 2
+                        continue
+                    story.append(Paragraph(f"<i>{html.escape(title_text)}</i>", styles["Heading3"]))
+                else:
+                    title_text = (
+                        f"{section_index}.{sub_index}.{subsub_index} {block.title}"
+                        if numbered
+                        else block.title
+                    )
+                    story.append(Paragraph(html.escape(title_text), styles["Heading3"]))
 
         elif isinstance(block, ParagraphBlock):
             plain_text = "".join(span.content for span in block.spans).strip()
             is_table_caption = bool(
                 re.match(r"^(?:TABLE|Table)\s+[IVXLCDM0-9]+[\s.:\-–—]", plain_text)
             )
-            html_text = spans_to_reportlab_html(block.spans)
+            fn_ids = []
+            if is_table_caption and is_ieeetran:
+                if table_counter is not None:
+                    table_counter[0] += 1
+                    t_num = table_counter[0]
+                else:
+                    t_num = 1
+                prefix, title_part = format_ieeetran_table_caption(t_num, plain_text)
+                formatted_cap = f"{prefix} {title_part}" if title_part else prefix
+                cap_key = (
+                    "TableCaptionCenter"
+                    if (len(formatted_cap) <= 50 and "TableCaptionCenter" in styles)
+                    else "TableCaption"
+                )
+                cap_style = styles.get(cap_key, styles["Body"])
+                cap_p = Paragraph(html.escape(formatted_cap), cap_style)
+                story.append(cap_p)
+                idx += 1
+                continue
+
+            if is_ieeetran:
+                pub_split = _split_publication_statement(plain_text)
+                if pub_split is not None and not any(
+                    s.kind in ("bold", "bold_italic", "math") for s in block.spans
+                ):
+                    pub_label, pub_rest = pub_split
+                    pub_spans = [InlineSpan(kind="bold", content=pub_label)]
+                    if pub_rest:
+                        pub_spans.append(InlineSpan(kind="text", content=f" {pub_rest}"))
+                    html_text = spans_to_reportlab_html(
+                        pub_spans, math_fontset=math_fontset, footnote_ids_out=fn_ids
+                    )
+                    p_flow = Paragraph(html_text, styles["Body"])
+                    if fn_ids:
+                        p_flow._resbud_footnote_ids = fn_ids
+                    story.append(p_flow)
+                    idx += 1
+                    continue
+
+            html_text = spans_to_reportlab_html(
+                block.spans, math_fontset=math_fontset, footnote_ids_out=fn_ids
+            )
             if is_table_caption and "TableCaption" in styles:
-                story.append(Paragraph(html_text, styles["TableCaption"]))
+                p_flow = Paragraph(html_text, styles["TableCaption"])
+                story.append(p_flow)
             elif is_table_caption:
                 cap_parent = styles.get("Body") or next(iter(styles.values()))
                 cap_style = ParagraphStyle(
@@ -1760,16 +2324,25 @@ def render_blocks_to_pdf(
                 )
                 story.append(Paragraph(html_text, cap_style))
             else:
-                story.append(Paragraph(html_text, styles["Body"]))
+                p_flow = Paragraph(html_text, styles["Body"])
+                if fn_ids:
+                    p_flow._resbud_footnote_ids = fn_ids
+                story.append(p_flow)
 
         elif isinstance(block, ListBlock):
             for item_idx, item_spans in enumerate(block.items, start=block.start_num):
-                item_html = spans_to_reportlab_html(item_spans)
+                fn_ids = []
+                item_html = spans_to_reportlab_html(
+                    item_spans, math_fontset=math_fontset, footnote_ids_out=fn_ids
+                )
                 prefix = f"{item_idx}. " if block.ordered else "• "
-                story.append(Paragraph(f"{prefix}{item_html}", styles["ListItem"]))
+                p_flow = Paragraph(f"{prefix}{item_html}", styles["ListItem"])
+                if fn_ids:
+                    p_flow._resbud_footnote_ids = fn_ids
+                story.append(p_flow)
 
         elif isinstance(block, BlockquoteBlock):
-            html_text = spans_to_reportlab_html(block.spans)
+            html_text = spans_to_reportlab_html(block.spans, math_fontset=math_fontset)
             story.append(Paragraph(f"<i>{html_text}</i>", styles["Blockquote"]))
 
         elif isinstance(block, CodeBlock):
@@ -1790,13 +2363,26 @@ def render_blocks_to_pdf(
                 error_msg=block.validation_error,
                 max_width=max_width,
                 equation_number=assigned_eq_num,
+                math_fontset=math_fontset,
             )
-            story.append(Spacer(1, 2 if two_column else 4))
+            story.append(Spacer(1, 3 if is_ieeetran else (2 if two_column else 4)))
             story.append(flowable)
-            story.append(Spacer(1, 2 if two_column else 4))
+            story.append(Spacer(1, 3 if is_ieeetran else (2 if two_column else 4)))
 
         elif isinstance(block, TableBlock):
-            _render_table_to_pdf(story, block.headers, block.rows, styles, max_width=max_width)
+            num_cols = max([len(block.headers)] + [len(r) for r in block.rows] + [1])
+            if is_ieeetran and num_cols >= 6 and full_width_table_handler is not None:
+                full_width_table_handler(block.headers, block.rows)
+            else:
+                _render_table_to_pdf(
+                    story,
+                    block.headers,
+                    block.rows,
+                    styles,
+                    max_width=max_width,
+                    booktabs=is_ieeetran,
+                    math_fontset=math_fontset,
+                )
 
         elif isinstance(block, FigureBlock):
             fig_obj = (figure_lookup or {}).get(block.src)
@@ -1809,27 +2395,61 @@ def render_blocks_to_pdf(
                 img_src = block.src
                 caption_text = block.caption
 
-            effective_w = 460.0 if (is_full and not two_column) else max_width
-            _render_figure_src_to_pdf(
-                story,
-                img_src,
-                caption_text,
-                styles,
-                max_width=effective_w,
-                figure_lookup=figure_lookup,
-            )
+            if is_ieeetran:
+                if figure_counter is not None:
+                    figure_counter[0] += 1
+                    f_num = figure_counter[0]
+                else:
+                    f_num = 1
+                if not re.match(r"^Fig\.\s*\d+:", caption_text.strip()):
+                    caption_text = format_ieeetran_figure_caption(f_num, caption_text)
+
+            if is_ieeetran and is_full and full_width_figure_handler is not None:
+                full_width_figure_handler(img_src, caption_text)
+            else:
+                effective_w = 460.0 if (is_full and not two_column) else max_width
+                _render_figure_src_to_pdf(
+                    story,
+                    img_src,
+                    caption_text,
+                    styles,
+                    max_width=effective_w,
+                    figure_lookup=figure_lookup,
+                    ieeetran_caption=is_ieeetran,
+                    math_fontset=math_fontset,
+                )
 
         elif isinstance(block, ChartBlock):
-            chart_bytes = render_academic_chart_from_spec(block.spec)
+            is_full_chart = "panels" in block.spec.lower() or "full_width: true" in block.spec.lower()
+            chart_bytes = render_academic_chart_from_spec(block.spec, full_width=is_full_chart)
             if chart_bytes:
                 caption = "Figure: Quantitative Results"
                 for c_line in block.spec.split("\n"):
                     if c_line.strip().lower().startswith("title:"):
                         caption = f"Figure: {c_line.split(':', 1)[1].strip()}"
                         break
-                _render_figure_bytes_to_pdf(
-                    story, chart_bytes, caption, styles, max_width=max_width
-                )
+                if is_ieeetran:
+                    if figure_counter is not None:
+                        figure_counter[0] += 1
+                        f_num = figure_counter[0]
+                    else:
+                        f_num = 1
+                    caption = format_ieeetran_figure_caption(f_num, caption)
+                if is_ieeetran and is_full_chart and full_width_figure_handler is not None:
+                    b64_uri = "data:image/png;base64," + base64.b64encode(chart_bytes).decode("ascii")
+                    full_width_figure_handler(b64_uri, caption)
+                else:
+                    effective_w = 460.0 if (is_full_chart and not two_column) else max_width
+                    _render_figure_bytes_to_pdf(
+                        story,
+                        chart_bytes,
+                        caption,
+                        styles,
+                        max_width=effective_w,
+                        ieeetran_caption=is_ieeetran,
+                        math_fontset=math_fontset,
+                    )
+        idx += 1
 
     return equation_counter
 
@@ -1840,12 +2460,62 @@ def _render_table_to_pdf(
     rows: list[list[str]],
     styles: dict[str, ParagraphStyle],
     max_width: float = 460.0,
+    booktabs: bool = False,
+    math_fontset: str = "stix",
 ) -> None:
     try:
         all_rows = [headers] + rows
         num_cols = max(len(r) for r in all_rows)
         col_widths = _compute_proportional_col_widths(all_rows, num_cols, max_width)
         base_cell_style = styles["TableCell"]
+        if booktabs:
+            col_is_numeric: list[bool] = []
+            for c_idx in range(num_cols):
+                data_vals = [r[c_idx].strip() for r in rows if c_idx < len(r) and r[c_idx].strip()]
+                col_is_numeric.append(
+                    bool(data_vals)
+                    and c_idx > 0
+                    and sum(1 for v in data_vals if _is_numeric_table_cell(v))
+                    >= max(1, len(data_vals) // 2 + 1)
+                )
+            left_style = ParagraphStyle(
+                "BooktabsLeft", parent=base_cell_style, alignment=0
+            )
+            right_style = ParagraphStyle(
+                "BooktabsRight", parent=base_cell_style, alignment=2
+            )
+            data = []
+            for row in all_rows:
+                row_cells = []
+                for c_idx, cell in enumerate(row):
+                    c_style = right_style if (c_idx < len(col_is_numeric) and col_is_numeric[c_idx]) else left_style
+                    cell_html = spans_to_reportlab_html(
+                        parse_inline_spans(cell.strip()), math_fontset=math_fontset
+                    )
+                    row_cells.append(Paragraph(cell_html, c_style))
+                data.append(row_cells)
+            t = Table(data, colWidths=col_widths, hAlign="CENTER")
+            t.setStyle(
+                TableStyle(
+                    [
+                        ("LINEABOVE", (0, 0), (-1, 0), 0.8, colors.black),
+                        ("LINEBELOW", (0, 0), (-1, 0), 0.5, colors.black),
+                        ("LINEBELOW", (0, -1), (-1, -1), 0.8, colors.black),
+                        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                        ("LEFTPADDING", (0, 0), (-1, -1), 3),
+                        ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+                        ("TOPPADDING", (0, 0), (-1, 0), 3),
+                        ("BOTTOMPADDING", (0, 0), (-1, 0), 3),
+                        ("TOPPADDING", (0, 1), (-1, -1), 1.5),
+                        ("BOTTOMPADDING", (0, 1), (-1, -1), 1.5),
+                    ]
+                )
+            )
+            story.append(Spacer(1, 3))
+            story.append(t)
+            story.append(Spacer(1, 6))
+            return
+
         cell_style = (
             ParagraphStyle(
                 "CompactTableCell",
@@ -1892,15 +2562,28 @@ def _render_figure_bytes_to_pdf(
     caption: str,
     styles: dict[str, ParagraphStyle],
     max_width: float = 420.0,
+    ieeetran_caption: bool = False,
+    math_fontset: str = "stix",
 ) -> None:
-    max_h = 280.0 if max_width > 300.0 else 220.0
+    max_h = 400.0 if max_width > 300.0 else 320.0
     processed = process_image_for_document(img_bytes, max_width_pt=max_width, max_height_pt=max_h)
     if processed is not None:
         buf, target_w, target_h = processed
         rl_img = RLImage(buf, width=target_w, height=target_h)
         rl_img.hAlign = "CENTER"
-        caption_p = Paragraph(html.escape(caption), styles["Caption"])
-        story.append(KeepTogether([Spacer(1, 4), rl_img, caption_p, Spacer(1, 6)]))
+        if ieeetran_caption:
+            cap_key = (
+                "CaptionCenter"
+                if (len(caption.strip()) <= 50 and "CaptionCenter" in styles)
+                else "Caption"
+            )
+            cap_html = spans_to_reportlab_html(
+                parse_inline_spans(caption), math_fontset=math_fontset
+            )
+            caption_p = Paragraph(cap_html, styles[cap_key])
+        else:
+            caption_p = Paragraph(html.escape(caption), styles["Caption"])
+        story.append(KeepTogether([Spacer(1, 4), rl_img, Spacer(1, 3), caption_p, Spacer(1, 6)]))
     else:
         logger.warning("Rendering placeholder for unprocessable figure bytes: %s", caption)
         placeholder_text = caption if caption.lower().startswith("figure") else f"Figure: {caption}"
@@ -1915,6 +2598,8 @@ def _render_figure_src_to_pdf(
     styles: dict[str, ParagraphStyle],
     max_width: float = 420.0,
     figure_lookup: dict[str, Any] | None = None,
+    ieeetran_caption: bool = False,
+    math_fontset: str = "stix",
 ) -> None:
     img_bytes = decode_image_source(img_src)
     if img_bytes is None and figure_lookup and img_src in figure_lookup:
@@ -1922,7 +2607,15 @@ def _render_figure_src_to_pdf(
         img_bytes = decode_image_source(getattr(fig_obj, "data_uri", "") or "")
 
     if img_bytes is not None:
-        _render_figure_bytes_to_pdf(story, img_bytes, caption, styles, max_width=max_width)
+        _render_figure_bytes_to_pdf(
+            story,
+            img_bytes,
+            caption,
+            styles,
+            max_width=max_width,
+            ieeetran_caption=ieeetran_caption,
+            math_fontset=math_fontset,
+        )
     else:
         logger.warning("Rendering placeholder for unprocessable figure source: %s", caption)
         placeholder_text = caption if caption.lower().startswith("figure") else f"Figure: {caption}"

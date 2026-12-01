@@ -75,12 +75,12 @@ def promote_big_inline_equations(content: str) -> str:
     return BIG_INLINE_MATH_RE.sub(repl, content)
 
 
-# In-text equation cross-reference patterns
+# In-text equation cross-reference patterns (requires explicit eq-/eq: prefix for bracketed refs so [1] citations are never altered)
 IN_TEXT_EQ_REF_RE = re.compile(
-    r"(?P<prefix>\b(?:Equations?|eqs?\.?|Equations?|EQS?\.?)\s*)?"
+    r"(?P<prefix>\b(?:Equations?|eqs?\.?|EQS?\.?)\s*)?"
     r"(?:"
     r"\((?P<num>\d+)\)|"
-    r"\[(?:eq[-:]\s*|eq\s+)?(?P<bracket_id>[a-zA-Z0-9_:-]+)\]|"
+    r"\[(?:eq[-:]\s*|eq\s+)(?P<bracket_id>[a-zA-Z0-9_:-]+)\]|"
     r"\\(?:eq)?ref\{(?P<latex_ref>[a-zA-Z0-9_:-]+)\}"
     r")",
     re.IGNORECASE,

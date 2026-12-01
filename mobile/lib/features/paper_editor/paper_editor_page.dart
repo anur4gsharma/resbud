@@ -832,15 +832,17 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
         final cleanName = file.name
             .replaceAll(RegExp(r'\.[a-zA-Z0-9]+$'), '')
             .replaceAll('_', ' ');
-        final figId = 'fig_${DateTime.now().millisecondsSinceEpoch}_$count';
+        final figId = ProjectFigure.generateStableFigureId();
+        final isIeeeTran = _paper.documentTemplate == 'ieeetran_research_article';
         final fig = ProjectFigure(
           id: figId,
+          figureId: figId,
           projectId: widget.project.id,
           figureNumber: count,
           filename: file.name,
           mimeType: mediaType,
           fileSize: bytes.length,
-          caption: 'Figure: $cleanName',
+          caption: isIeeeTran ? 'Fig. $count: $cleanName' : 'Figure: $cleanName',
           storageKey: '',
           placement: FigurePlacement.columnWidth,
           sectionId: section.id,
@@ -849,7 +851,7 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
         await widget.repository.saveProjectFigures(widget.project.id, [fig]);
 
         buffer.writeln();
-        buffer.writeln('![Figure: $cleanName]($figId)');
+        buffer.writeln('![${fig.caption}]($figId)');
         buffer.writeln();
         count++;
       }

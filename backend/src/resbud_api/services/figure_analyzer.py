@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import re
+from typing import Any
+
+from PIL import Image as PILImage
 
 from resbud_api.domain.models import (
     FigureCategory,
     StructuredFigure,
 )
 from resbud_api.providers.base import ResearchBrief
+from resbud_api.services.image_processor import decode_image_source
 
 # Category detection keywords
 CATEGORY_PATTERNS: list[tuple[FigureCategory, list[str]]] = [
@@ -245,12 +250,51 @@ def detect_duplicate_figures(figures: list[StructuredFigure]) -> list[Structured
     return result
 
 
+def inspect_figure_pixels(figure: StructuredFigure) -> dict[str, Any]:
+    """Inspect real pixel dimensions, aspect ratio, asset hash, and print-readability metrics."""
+    info: dict[str, Any] = {
+        "width": figure.width,
+        "height": figure.height,
+        "asset_id": figure.asset_id,
+        "quality_warnings": list(figure.quality_warnings or []),
+        "aspect_ratio": (figure.width / figure.height) if figure.height > 0 else 1.0,
+    }
+    raw_bytes = decode_image_source(figure.data_uri or "") if figure.data_uri else None
+    if raw_bytes:
+        info["asset_id"] = info["asset_id"] or f"ASSET-{hashlib.sha256(raw_bytes).hexdigest()[:10].upper()}"
+        try:
+            with PILImage.open(io.BytesIO(raw_bytes)) as img:
+                w, h = img.size
+                info["width"] = w
+                info["height"] = h
+                info["aspect_ratio"] = (w / h) if h > 0 else 1.0
+                warnings: list[str] = []
+                if min(w, h) < 200:
+                    warnings.append(
+                        f"Low resolution ({w}x{h} px); axis labels or annotations may appear blurry in print."
+                    )
+                if info["aspect_ratio"] > 3.2:
+                    warnings.append(
+                        f"Very wide aspect ratio ({info['aspect_ratio']:.2f}:1); recommended for two-column full width."
+                    )
+                elif info["aspect_ratio"] < 0.35:
+                    warnings.append(
+                        f"Tall vertical aspect ratio ({w}x{h} px); verify column height fit."
+                    )
+                info["quality_warnings"] = warnings
+        except Exception:
+            info["quality_warnings"] = ["Could not decode image pixel header for dimension audit."]
+    elif not info["asset_id"]:
+        info["asset_id"] = f"ASSET-{compute_figure_hash(figure)[:10].upper()}"
+    return info
+
+
 def analyze_figures(
     figures: list[StructuredFigure],
     brief: ResearchBrief | None = None,
     available_sections: list[str] | None = None,
 ) -> list[StructuredFigure]:
-    """Analyze all uploaded figures independently, infer categories, detect duplicates, and map sections."""
+    """Analyze all uploaded figures independently, inspect pixels, infer categories, detect duplicates, and map sections."""
     if not figures:
         return []
 
@@ -263,11 +307,25 @@ def analyze_figures(
     # 1. Detect duplicates
     analyzed = detect_duplicate_figures(figures)
 
-    # 2. Categorize and infer section mappings
+    # 2. Categorize, inspect pixels, and infer section mappings
     updated: list[StructuredFigure] = []
     for fig in analyzed:
+        pixel_info = inspect_figure_pixels(fig)
         if fig.placement_status == "omitted":
-            updated.append(fig)
+            updated.append(
+                fig.model_copy(
+                    update={
+                        "asset_id": pixel_info["asset_id"],
+                        "width": pixel_info["width"],
+                        "height": pixel_info["height"],
+                        "image_dimensions": (
+                            {"width": pixel_info["width"], "height": pixel_info["height"]}
+                            if pixel_info["width"] > 0 and pixel_info["height"] > 0
+                            else fig.image_dimensions
+                        ),
+                    }
+                )
+            )
             continue
 
         cat = classify_figure_category(fig)
@@ -295,19 +353,45 @@ def analyze_figures(
             )
         )
 
-        # Broad architecture diagrams or wide comparison charts default to full_width
+        # Broad architecture diagrams, wide aspect (>1.75), or multi-panel charts default to full_width
         column_span = fig.column_span
-        if cat == "architecture_diagram" and "broad" in (fig.description or "").lower():
+        combined_meta = f"{fig.filename} {fig.title or ''} {fig.caption} {fig.description or ''}".lower()
+        aspect = float(pixel_info["aspect_ratio"])
+        is_multipanel = any(
+            tok in combined_meta for tok in ("multi-panel", "multipanel", "(a)", "(b)", "subfig")
+        )
+        if (
+            (cat == "architecture_diagram" and ("broad" in combined_meta or aspect >= 1.7))
+            or aspect >= 1.85
+            or is_multipanel
+        ):
             column_span = "full_width"
+
+        priority = "high" if cat in ("architecture_diagram", "experimental_result", "graph") else "medium"
+        confidence = 0.55 if is_ambiguous else (0.9 if fig.related_section else 0.82)
 
         updated.append(
             fig.model_copy(
                 update={
+                    "asset_id": pixel_info["asset_id"],
+                    "width": pixel_info["width"],
+                    "height": pixel_info["height"],
+                    "image_dimensions": (
+                        {"width": pixel_info["width"], "height": pixel_info["height"]}
+                        if pixel_info["width"] > 0 and pixel_info["height"] > 0
+                        else fig.image_dimensions
+                    ),
                     "category": cat,
+                    "figure_type": cat,
                     "related_section": target_sec,
+                    "related_section_id": target_sec,
                     "placement_status": status,
                     "placement_rationale": rationale,
                     "column_span": column_span,
+                    "preferred_width": column_span,
+                    "placement_priority": priority,
+                    "analysis_confidence": confidence,
+                    "quality_warnings": pixel_info["quality_warnings"] or None,
                 }
             )
         )

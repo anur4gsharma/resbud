@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -115,6 +117,12 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
   String _pageLayout = 'single_column';
   String _documentTemplate = 'default';
   bool _includeReviewNotesAppendix = false;
+  bool _includeIndexTerms = false;
+  bool _preprintOverlayEnabled = false;
+  final TextEditingController _arxivIdController = TextEditingController();
+  final TextEditingController _arxivVersionController = TextEditingController();
+  final TextEditingController _arxivSubjectController = TextEditingController();
+  final TextEditingController _arxivDateController = TextEditingController();
   List<String> _desiredSections = List.of(_baseSections);
   bool _saving = false;
   bool _importing = false;
@@ -203,12 +211,24 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
       }
       final docTemplate = preferences['document_template'];
       if (docTemplate is String &&
-          ['default', 'ieee_conference'].contains(docTemplate)) {
+          ['default', 'ieee_conference', 'ieeetran_research_article'].contains(docTemplate)) {
         _documentTemplate = docTemplate;
       }
       final includeReviewNotes = preferences['include_review_notes_appendix'];
       if (includeReviewNotes is bool) {
         _includeReviewNotesAppendix = includeReviewNotes;
+      }
+      final includeIdxTerms = preferences['include_index_terms'];
+      if (includeIdxTerms is bool) {
+        _includeIndexTerms = includeIdxTerms;
+      }
+      final rawOverlay = preferences['preprint_overlay'];
+      if (rawOverlay is Map) {
+        _preprintOverlayEnabled = rawOverlay['enabled'] == true;
+        _arxivIdController.text = (rawOverlay['arxiv_id'] as String?) ?? '';
+        _arxivVersionController.text = (rawOverlay['version'] as String?) ?? '';
+        _arxivSubjectController.text = (rawOverlay['subject_classification'] as String?) ?? '';
+        _arxivDateController.text = (rawOverlay['submission_date'] as String?) ?? '';
       }
       final sections = preferences['desired_sections'];
       if (sections is List && sections.every((value) => value is String)) {
@@ -375,6 +395,10 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
       controller.dispose();
     }
     _customSectionsController.dispose();
+    _arxivIdController.dispose();
+    _arxivVersionController.dispose();
+    _arxivSubjectController.dispose();
+    _arxivDateController.dispose();
     super.dispose();
   }
 
@@ -491,6 +515,20 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
         'page_layout': _pageLayout,
         'document_template': _documentTemplate,
         'include_review_notes_appendix': _includeReviewNotesAppendix,
+        if (_documentTemplate == 'ieeetran_research_article')
+          'include_index_terms': _includeIndexTerms,
+        if (_documentTemplate == 'ieeetran_research_article' && _preprintOverlayEnabled)
+          'preprint_overlay': {
+            'enabled': true,
+            if (_arxivIdController.text.trim().isNotEmpty)
+              'arxiv_id': _arxivIdController.text.trim(),
+            if (_arxivVersionController.text.trim().isNotEmpty)
+              'version': _arxivVersionController.text.trim(),
+            if (_arxivSubjectController.text.trim().isNotEmpty)
+              'subject_classification': _arxivSubjectController.text.trim(),
+            if (_arxivDateController.text.trim().isNotEmpty)
+              'submission_date': _arxivDateController.text.trim(),
+          },
         if (_authors.isNotEmpty)
           'authors': _authors.map((a) => a.toJson()).toList(),
         if (_affiliations.isNotEmpty)
@@ -2281,6 +2319,22 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
       if (_includeReviewNotesAppendix) {
         enrichedPaper['include_review_notes_appendix'] = true;
       }
+      if (_documentTemplate == 'ieeetran_research_article') {
+        enrichedPaper['include_index_terms'] = _includeIndexTerms;
+        if (_preprintOverlayEnabled) {
+          enrichedPaper['preprint_overlay'] = {
+            'enabled': true,
+            if (_arxivIdController.text.trim().isNotEmpty)
+              'arxiv_id': _arxivIdController.text.trim(),
+            if (_arxivVersionController.text.trim().isNotEmpty)
+              'version': _arxivVersionController.text.trim(),
+            if (_arxivSubjectController.text.trim().isNotEmpty)
+              'subject_classification': _arxivSubjectController.text.trim(),
+            if (_arxivDateController.text.trim().isNotEmpty)
+              'submission_date': _arxivDateController.text.trim(),
+          };
+        }
+      }
       if (_authors.isNotEmpty &&
           (enrichedPaper['authors'] == null || (enrichedPaper['authors'] as List).isEmpty)) {
         enrichedPaper['authors'] = _authors.map((a) => a.toJson()).toList();
@@ -3315,12 +3369,16 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                   value: 'ieee_conference',
                   child: Text('IEEE Conference Paper', overflow: TextOverflow.ellipsis),
                 ),
+                DropdownMenuItem(
+                  value: 'ieeetran_research_article',
+                  child: Text('IEEEtran Two-Column Research Paper', overflow: TextOverflow.ellipsis),
+                ),
               ],
               onChanged: (value) {
                 if (value != null) {
                   setState(() {
                     _documentTemplate = value;
-                    if (value == 'ieee_conference') {
+                    if (value == 'ieee_conference' || value == 'ieeetran_research_article') {
                       _pageLayout = 'two_column_academic';
                       _citationStyle = 'ieee';
                     }
@@ -3754,6 +3812,19 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
     );
   }
 
+  Future<(int, int)> _decodeImageDimensions(Uint8List bytes) async {
+    try {
+      final completer = Completer<ui.Image>();
+      ui.decodeImageFromList(bytes, completer.complete);
+      final img = await completer.future.timeout(const Duration(seconds: 2));
+      final dims = (img.width, img.height);
+      img.dispose();
+      return dims;
+    } catch (_) {
+      return (0, 0);
+    }
+  }
+
   Future<void> _pickFigureImage() async {
     try {
       List<PlatformFile> pickedFiles = [];
@@ -3790,6 +3861,8 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
         };
         final b64 = 'data:$mediaType;base64,${base64Encode(bytes)}';
         final figNumber = _nextFigureNumber();
+        final stableId = ProjectFigure.generateStableFigureId();
+        final (imgW, imgH) = await _decodeImageDimensions(bytes);
         final cleanName = file.name
             .replaceAll(RegExp(r'\.[a-zA-Z0-9]+$'), '')
             .replaceAll(RegExp(r'[-_]'), ' ')
@@ -3799,13 +3872,50 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
             .where((w) => w.isNotEmpty)
             .map((w) => w[0].toUpperCase() + w.substring(1))
             .join(' ');
+        final defaultCap = _documentTemplate == 'ieeetran_research_article'
+            ? 'Fig. $figNumber: $titleName'
+            : 'Figure $figNumber: $titleName';
+        final defaultPlacement =
+            (imgW > 0 && imgH > 0 && (imgW / imgH) >= 1.8) ? 'full_width' : 'column_width';
+
+        final persistedFig = ProjectFigure(
+          id: stableId,
+          figureId: stableId,
+          projectId: _currentProject.id,
+          figureNumber: figNumber,
+          filename: file.name,
+          mimeType: mediaType,
+          width: imgW,
+          height: imgH,
+          fileSize: bytes.length,
+          caption: defaultCap,
+          altText: '$titleName scientific figure',
+          placement: FigurePlacement.fromString(defaultPlacement),
+          sourceProvenance: 'user_upload',
+          storageKey: '',
+          cachedBytes: bytes,
+        );
+        try {
+          await widget.repository.saveProjectFigures(_currentProject.id, [persistedFig]);
+        } catch (_) {}
 
         setState(() {
           _attachedFigures.add({
-            'id': 'fig_$figNumber',
+            'id': stableId,
+            'figure_id': stableId,
             'name': file.name,
-            'caption': 'Figure $figNumber: $titleName',
+            'mime_type': mediaType,
+            'width': imgW,
+            'height': imgH,
+            'file_size': bytes!.length,
+            'storage_key': '${_currentProject.id}/${stableId}_${file.name}',
+            'caption': defaultCap,
             'description': 'Visual research material: $titleName ($ext).',
+            'alt_text': '$titleName scientific figure',
+            'placement': defaultPlacement,
+            'placement_priority': 'medium',
+            'source_provenance': 'user_upload',
+            'approval_status': 'pending',
             'base64': b64,
             'bytes': bytes,
           });
@@ -3909,6 +4019,12 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                     icon: const Icon(Icons.alt_route, size: 16),
                     label: const Text('Auto-Plan Placement'),
                   ),
+                OutlinedButton.icon(
+                  key: const ValueKey('button-restore-figure'),
+                  onPressed: _showRestoreFigureDialog,
+                  icon: const Icon(Icons.history, size: 16),
+                  label: const Text('Restore Saved'),
+                ),
               ],
             ),
             if (_attachedFigures.isNotEmpty) ...[
@@ -3985,53 +4101,97 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                 )),
     );
 
-    final actionButtonsRow = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          tooltip: 'Move Up',
-          icon: const Icon(Icons.arrow_upward, size: 16),
-          visualDensity: VisualDensity.compact,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-          onPressed: index > 0
-              ? () {
-                  setState(() {
-                    final item = _attachedFigures.removeAt(index);
-                    _attachedFigures.insert(index - 1, item);
-                  });
-                }
-              : null,
-        ),
-        IconButton(
-          tooltip: 'Move Down',
-          icon: const Icon(Icons.arrow_downward, size: 16),
-          visualDensity: VisualDensity.compact,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-          onPressed: index < _attachedFigures.length - 1
-              ? () {
-                  setState(() {
-                    final item = _attachedFigures.removeAt(index);
-                    _attachedFigures.insert(index + 1, item);
-                  });
-                }
-              : null,
-        ),
-        IconButton(
-          tooltip: 'Remove figure',
-          icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
-          visualDensity: VisualDensity.compact,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-          onPressed: () {
+    final stableId = (fig['figure_id'] ?? fig['id'] ?? 'FIG-${index + 1}').toString();
+    final figW = (fig['width'] as num?)?.toInt() ?? 0;
+    final figH = (fig['height'] as num?)?.toInt() ?? 0;
+    final statusVal = (fig['placement_status'] as String?) ?? 'unplaced';
+
+    final tappableThumb = InkWell(
+      onTap: bytes != null
+          ? () => _showFullResFigurePreview(
+                bytes!,
+                (fig['caption'] as String?) ?? (fig['name'] as String?) ?? stableId,
+              )
+          : null,
+      borderRadius: BorderRadius.circular(6),
+      child: thumbnailWidget,
+    );
+
+    final actionMenu = PopupMenuButton<String>(
+      tooltip: 'Figure actions',
+      padding: EdgeInsets.zero,
+      icon: const Icon(Icons.more_vert, size: 20),
+      onSelected: (action) {
+        switch (action) {
+          case 'preview':
+            if (bytes != null) {
+              _showFullResFigurePreview(
+                bytes,
+                (fig['caption'] as String?) ?? (fig['name'] as String?) ?? stableId,
+              );
+            }
+            break;
+          case 'up':
+            if (index > 0) {
+              setState(() {
+                final item = _attachedFigures.removeAt(index);
+                _attachedFigures.insert(index - 1, item);
+              });
+            }
+            break;
+          case 'down':
+            if (index < _attachedFigures.length - 1) {
+              setState(() {
+                final item = _attachedFigures.removeAt(index);
+                _attachedFigures.insert(index + 1, item);
+              });
+            }
+            break;
+          case 'remove':
             final removed = _attachedFigures.removeAt(index);
             final figId = removed['id'] as String?;
             if (figId != null) {
-              widget.repository.deleteProjectFigure(widget.project.id, figId);
+              widget.repository.deleteProjectFigure(_currentProject.id, figId);
             }
             setState(() {});
-          },
+            break;
+        }
+      },
+      itemBuilder: (_) => [
+        if (bytes != null)
+          const PopupMenuItem(
+            value: 'preview',
+            child: ListTile(
+              dense: true,
+              leading: Icon(Icons.zoom_in, size: 18),
+              title: Text('Preview Full Resolution'),
+            ),
+          ),
+        PopupMenuItem(
+          value: 'up',
+          enabled: index > 0,
+          child: const ListTile(
+            dense: true,
+            leading: Icon(Icons.arrow_upward, size: 18),
+            title: Text('Move Up'),
+          ),
+        ),
+        PopupMenuItem(
+          value: 'down',
+          enabled: index < _attachedFigures.length - 1,
+          child: const ListTile(
+            dense: true,
+            leading: Icon(Icons.arrow_downward, size: 18),
+            title: Text('Move Down'),
+          ),
+        ),
+        const PopupMenuItem(
+          value: 'remove',
+          child: ListTile(
+            dense: true,
+            leading: Icon(Icons.delete_outline, size: 18, color: Colors.red),
+            title: Text('Remove Figure', style: TextStyle(color: Colors.red)),
+          ),
         ),
       ],
     );
@@ -4056,13 +4216,41 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
           initialValue: fig['description'] as String? ?? '',
           style: const TextStyle(fontSize: 12.5),
           decoration: const InputDecoration(
-            labelText: 'Key Takeaways / Description (for AI)',
+            labelText: 'Key Takeaways / Semantic Description (for AI)',
             hintText: 'e.g. Highlights the convergence speedup...',
             isDense: true,
             contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           ),
           onChanged: (val) {
             fig['description'] = val;
+          },
+        ),
+        const SizedBox(height: 6),
+        TextFormField(
+          initialValue: fig['alt_text'] as String? ?? '',
+          style: const TextStyle(fontSize: 12.5),
+          decoration: const InputDecoration(
+            labelText: 'Accessibility Alt Text',
+            hintText: 'Describe visual elements for screen readers',
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          ),
+          onChanged: (val) {
+            fig['alt_text'] = val;
+          },
+        ),
+        const SizedBox(height: 6),
+        TextFormField(
+          initialValue: fig['target_anchor'] as String? ?? '',
+          style: const TextStyle(fontSize: 12),
+          decoration: const InputDecoration(
+            labelText: 'Placement Anchor (optional)',
+            hintText: 'e.g. After methodology architecture explanation',
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          ),
+          onChanged: (val) {
+            fig['target_anchor'] = val;
           },
         ),
         const SizedBox(height: 8),
@@ -4083,7 +4271,9 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                   const SizedBox(width: 4),
                   Flexible(
                     child: DropdownButton<String>(
-                      value: (fig['section_id'] as String?) ?? 'auto',
+                      value: _requestedSections.contains(fig['section_id'])
+                          ? fig['section_id'] as String
+                          : 'auto',
                       isDense: true,
                       isExpanded: true,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11.5),
@@ -4114,7 +4304,7 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Layout: ',
+                    'Width: ',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
                   ),
                   const SizedBox(width: 4),
@@ -4146,23 +4336,63 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                 ],
               ),
             ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 160),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Priority: ',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
+                  ),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: DropdownButton<String>(
+                      value: const {'high', 'medium', 'low'}.contains(fig['placement_priority'])
+                          ? fig['placement_priority'] as String
+                          : 'medium',
+                      isDense: true,
+                      isExpanded: true,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11.5),
+                      items: const [
+                        DropdownMenuItem(value: 'high', child: Text('High')),
+                        DropdownMenuItem(value: 'medium', child: Text('Medium')),
+                        DropdownMenuItem(value: 'low', child: Text('Low')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          setState(() {
+                            fig['placement_priority'] = val;
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
             FilterChip(
               visualDensity: VisualDensity.compact,
               label: Text(
-                (fig['placement_status'] == 'approved') ? 'Placement Approved' : 'Review Plan',
+                statusVal == 'approved'
+                    ? 'Placement Approved'
+                    : (statusVal == 'rejected' ? 'Plan Rejected' : 'Review Plan'),
                 style: TextStyle(
                   fontSize: 10.5,
-                  color: (fig['placement_status'] == 'approved') ? Colors.green.shade900 : Colors.blue.shade900,
+                  color: statusVal == 'approved'
+                      ? Colors.green.shade900
+                      : (statusVal == 'rejected' ? Colors.red.shade900 : Colors.blue.shade900),
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              selected: fig['placement_status'] == 'approved',
+              selected: statusVal == 'approved',
               selectedColor: Colors.green.shade100,
-              backgroundColor: Colors.blue.shade50,
+              backgroundColor: statusVal == 'rejected' ? Colors.red.shade50 : Colors.blue.shade50,
               checkmarkColor: Colors.green.shade900,
               onSelected: (selected) {
                 setState(() {
                   fig['placement_status'] = selected ? 'approved' : 'assigned';
+                  fig['approval_status'] = selected ? 'approved' : 'pending';
                 });
               },
             ),
@@ -4182,18 +4412,50 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              thumbnailWidget,
+              tappableThumb,
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  'Fig. ${index + 1}: ${fig['name'] ?? 'Research Figure'}',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Fig. ${index + 1}: ${fig['name'] ?? 'Research Figure'}',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        Text(
+                          stableId,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontFamily: 'monospace',
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (figW > 0 && figH > 0)
+                          Text(
+                            '${figW}x$figH px',
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10.5),
+                          ),
+                        if (bytes != null)
+                          Text(
+                            'Asset ready',
+                            style: TextStyle(fontSize: 10.5, color: Colors.green.shade800),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              actionButtonsRow,
+              actionMenu,
             ],
           ),
           const SizedBox(height: 10),
@@ -4203,7 +4465,137 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
     );
   }
 
-  void _autoPlanFigurePlacements() {
+  void _showFullResFigurePreview(Uint8List bytes, String title) {
+    showDialog<void>(
+      context: context,
+      builder: (dlgCtx) => Dialog(
+        insetPadding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(dlgCtx),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 480, maxWidth: 640),
+              child: InteractiveViewer(
+                minScale: 0.5,
+                maxScale: 4.0,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Image.memory(bytes, fit: BoxFit.contain),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showRestoreFigureDialog() async {
+    final savedFigs = await widget.repository.listReusableFiguresAcrossProjects(
+      excludeProjectId: _currentProject.id,
+    );
+    if (!mounted) return;
+    if (savedFigs.isEmpty) {
+      _showMessage('No saved figures found in other projects to restore.');
+      return;
+    }
+    final chosen = await showDialog<ProjectFigure>(
+      context: context,
+      builder: (dlgCtx) => AlertDialog(
+        title: const Text('Restore Figure from Saved Project'),
+        content: SizedBox(
+          width: 420,
+          child: ListView.separated(
+            shrinkWrap: true,
+            itemCount: savedFigs.length,
+            separatorBuilder: (_, __) => const Divider(height: 1),
+            itemBuilder: (_, idx) {
+              final sf = savedFigs[idx];
+              return ListTile(
+                leading: sf.cachedBytes != null
+                    ? Image.memory(sf.cachedBytes!, width: 44, height: 44, fit: BoxFit.cover)
+                    : const Icon(Icons.image),
+                title: Text(sf.filename, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text(
+                  '${sf.figureId} • ${sf.caption}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onTap: () => Navigator.pop(dlgCtx, sf),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dlgCtx), child: const Text('Cancel')),
+        ],
+      ),
+    );
+    if (chosen == null || !mounted || chosen.cachedBytes == null) return;
+    final stableId = ProjectFigure.generateStableFigureId();
+    final bytes = chosen.cachedBytes!;
+    final restored = ProjectFigure(
+      id: stableId,
+      figureId: stableId,
+      assetId: chosen.assetId,
+      projectId: _currentProject.id,
+      figureNumber: _nextFigureNumber(),
+      filename: chosen.filename,
+      mimeType: chosen.mimeType,
+      width: chosen.width,
+      height: chosen.height,
+      fileSize: bytes.length,
+      caption: chosen.caption,
+      altText: chosen.altText,
+      placement: chosen.placement,
+      sourceProvenance: 'restored_project',
+      storageKey: '',
+      cachedBytes: bytes,
+    );
+    await widget.repository.saveProjectFigures(_currentProject.id, [restored]);
+    if (!mounted) return;
+    setState(() {
+      _attachedFigures.add({
+        'id': stableId,
+        'figure_id': stableId,
+        'name': chosen.filename,
+        'mime_type': chosen.mimeType,
+        'width': chosen.width,
+        'height': chosen.height,
+        'file_size': bytes.length,
+        'caption': chosen.caption,
+        'description': chosen.altText.isNotEmpty ? chosen.altText : chosen.caption,
+        'alt_text': chosen.altText,
+        'placement': chosen.placement.value,
+        'source_provenance': 'restored_project',
+        'base64': ProjectFigure.formatDataUri(chosen.mimeType, bytes),
+        'bytes': bytes,
+      });
+    });
+    _showMessage('Restored "${chosen.filename}" ($stableId) into current project.');
+  }
+
+  Future<void> _autoPlanFigurePlacements() async {
     if (_attachedFigures.isEmpty) {
       _showMessage('No figures attached to plan.', isError: true);
       return;
@@ -4218,62 +4610,185 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
       orElse: () => sections.isNotEmpty ? sections.last : 'results',
     );
 
+    final sep = _documentTemplate == 'ieeetran_research_article' ? ':' : '.';
+    final proposed = <Map<String, dynamic>>[];
+
+    for (var i = 0; i < _attachedFigures.length; i++) {
+      final fig = _attachedFigures[i];
+      final name = (fig['name'] as String? ?? '').toLowerCase();
+      final caption = (fig['caption'] as String? ?? '').toLowerCase();
+      final desc = (fig['description'] as String? ?? '').toLowerCase();
+      final combined = '$name $caption $desc';
+      final w = (fig['width'] as num?)?.toInt() ?? 0;
+      final h = (fig['height'] as num?)?.toInt() ?? 0;
+      final aspect = (w > 0 && h > 0) ? (w / h) : 1.0;
+
+      String category;
+      String targetSec;
+      String placement;
+      String anchor;
+      String priority;
+      double confidence;
+
+      if (combined.contains('flowchart') || combined.contains('pipeline') || combined.contains('workflow') || combined.contains('overview')) {
+        category = 'flowchart';
+        targetSec = methodSec;
+        placement = aspect >= 1.75 ? 'full_width' : 'column_width';
+        anchor = 'After methodology workflow overview paragraph';
+        priority = 'high';
+        confidence = 0.88;
+      } else if (combined.contains('arch') || combined.contains('model') || combined.contains('topology') || combined.contains('decoder') || combined.contains('network')) {
+        category = 'architecture_diagram';
+        targetSec = methodSec;
+        placement = 'full_width';
+        anchor = 'After system architecture introduction';
+        priority = 'high';
+        confidence = 0.90;
+      } else if (combined.contains('graph') || combined.contains('chart') || combined.contains('curve') || combined.contains('roc') || combined.contains('loss') || combined.contains('convergence') || combined.contains('speedup')) {
+        category = 'graph';
+        targetSec = resultsSec;
+        placement = aspect >= 1.85 ? 'full_width' : 'column_width';
+        anchor = 'After quantitative comparison paragraph';
+        priority = 'high';
+        confidence = 0.86;
+      } else if (combined.contains('screen') || combined.contains('ui') || combined.contains('interface') || combined.contains('dashboard') || combined.contains('app')) {
+        category = 'screenshot';
+        targetSec = resultsSec;
+        placement = 'column_width';
+        anchor = 'After implementation walkthrough paragraph';
+        priority = 'medium';
+        confidence = 0.84;
+      } else if (combined.contains('result') || combined.contains('eval') || combined.contains('exp') || combined.contains('ablation') || combined.contains('benchmark')) {
+        category = 'experimental_result';
+        targetSec = resultsSec;
+        placement = aspect >= 1.85 ? 'full_width' : 'column_width';
+        anchor = 'After empirical evaluation findings';
+        priority = 'high';
+        confidence = 0.85;
+      } else {
+        category = 'other';
+        targetSec = (i % 2 == 0) ? methodSec : resultsSec;
+        placement = aspect >= 1.85 ? 'full_width' : 'column_width';
+        anchor = 'After primary ${targetSec.replaceAll('_', ' ')} explanation';
+        priority = 'medium';
+        confidence = 0.65;
+      }
+
+      final rawCap = fig['caption'] as String? ?? '';
+      final cleanCap = rawCap.replaceFirst(RegExp(r'^(?:Figure|Fig\.?)\s*\d+[\s.:\-–—]*', caseSensitive: false), '').trim();
+      final finalCap = cleanCap.isNotEmpty ? cleanCap : (fig['name'] as String? ?? 'Research Material');
+
+      proposed.add({
+        'index': i,
+        'id': (fig['figure_id'] ?? fig['id'] ?? 'FIG-${i + 1}').toString(),
+        'category': category,
+        'section_id': targetSec,
+        'target_anchor': anchor,
+        'placement': placement,
+        'placement_priority': priority,
+        'confidence': confidence,
+        'caption': 'Fig. ${i + 1}$sep $finalCap',
+        'rationale': 'Semantic mapping: classified as $category for ${targetSec.replaceAll('_', ' ')} ($anchor).',
+        'approved': true,
+      });
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dlgCtx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Text('Review Figure Placement Plan'),
+          content: SizedBox(
+            width: 480,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final item in proposed) ...[
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Theme.of(ctx).colorScheme.outlineVariant),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${item['id']} • ${item['caption']}',
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              Switch(
+                                value: item['approved'] == true,
+                                onChanged: (val) => setDlgState(() => item['approved'] = val),
+                              ),
+                            ],
+                          ),
+                          Text(
+                            'Section: ${(item['section_id'] as String).replaceAll('_', ' ')} | Width: ${item['placement'] == 'full_width' ? 'Two-Column Span' : 'Single Column'} | Priority: ${item['placement_priority']}',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          Text(
+                            'Anchor: ${item['target_anchor']}',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          Text(
+                            'Confidence: ${((item['confidence'] as double) * 100).round()}% — ${item['rationale']}',
+                            style: Theme.of(ctx).textTheme.bodySmall?.copyWith(fontSize: 10.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dlgCtx, false), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () => Navigator.pop(dlgCtx, true),
+              child: const Text('Apply Reviewed Plan'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
     setState(() {
-      for (var i = 0; i < _attachedFigures.length; i++) {
-        final fig = _attachedFigures[i];
-        final name = (fig['name'] as String? ?? '').toLowerCase();
-        final caption = (fig['caption'] as String? ?? '').toLowerCase();
-        final desc = (fig['description'] as String? ?? '').toLowerCase();
-        final combined = '$name $caption $desc';
-
-        String category;
-        String targetSec;
-        String placement;
-
-        if (combined.contains('flowchart') || combined.contains('pipeline') || combined.contains('workflow') || combined.contains('overview')) {
-          category = 'flowchart';
-          targetSec = methodSec;
-          placement = 'column_width';
-        } else if (combined.contains('arch') || combined.contains('model') || combined.contains('topology') || combined.contains('decoder') || combined.contains('network')) {
-          category = 'architecture_diagram';
-          targetSec = methodSec;
-          placement = 'full_width';
-        } else if (combined.contains('graph') || combined.contains('chart') || combined.contains('curve') || combined.contains('roc') || combined.contains('loss') || combined.contains('convergence') || combined.contains('speedup')) {
-          category = 'graph';
-          targetSec = resultsSec;
-          placement = 'column_width';
-        } else if (combined.contains('screen') || combined.contains('ui') || combined.contains('interface') || combined.contains('dashboard') || combined.contains('app')) {
-          category = 'screenshot';
-          targetSec = resultsSec;
-          placement = 'column_width';
-        } else if (combined.contains('result') || combined.contains('eval') || combined.contains('exp') || combined.contains('ablation') || combined.contains('benchmark')) {
-          category = 'experimental_result';
-          targetSec = resultsSec;
-          placement = 'column_width';
-        } else {
-          category = 'other';
-          targetSec = (i % 2 == 0) ? methodSec : resultsSec;
-          placement = 'column_width';
-        }
-
-        fig['category'] = category;
-        fig['section_id'] = targetSec;
-        fig['placement'] = placement;
-        fig['placement_status'] = 'assigned';
-        fig['rationale'] = 'Semantic mapping: classified as $category for ${targetSec.replaceAll('_', ' ')} with anti-bundling.';
-
-        final rawCap = fig['caption'] as String? ?? '';
-        final cleanCap = rawCap.replaceFirst(RegExp(r'^(?:Figure|Fig\.?)\s*\d+[\s.:\-–—]*', caseSensitive: false), '').trim();
-        final finalCap = cleanCap.isNotEmpty ? cleanCap : (fig['name'] as String? ?? 'Research Material');
-        fig['caption'] = 'Fig. ${i + 1}. $finalCap';
+      for (final item in proposed) {
+        final idx = item['index'] as int;
+        final fig = _attachedFigures[idx];
+        final approved = item['approved'] == true;
+        fig['category'] = item['category'];
+        fig['section_id'] = item['section_id'];
+        fig['target_anchor'] = item['target_anchor'];
+        fig['placement'] = item['placement'];
+        fig['placement_priority'] = item['placement_priority'];
+        fig['analysis_confidence'] = item['confidence'];
+        fig['rationale'] = item['rationale'];
+        fig['caption'] = item['caption'];
+        fig['placement_status'] = approved ? 'approved' : 'rejected';
+        fig['approval_status'] = approved ? 'approved' : 'rejected';
       }
     });
 
-    _showMessage('Generated semantic placement plan for ${_attachedFigures.length} figures.');
+    _showMessage('Applied reviewed placement plan for ${_attachedFigures.length} figures.');
   }
 
   Widget _buildAuthorsAndAffiliationsSection() {
-    if (_documentTemplate != 'ieee_conference' && _authors.isEmpty && _affiliations.isEmpty) {
+    if (_documentTemplate != 'ieee_conference' &&
+        _documentTemplate != 'ieeetran_research_article' &&
+        _authors.isEmpty &&
+        _affiliations.isEmpty) {
       return const SizedBox.shrink();
     }
     final report = AuthorAffiliationValidator.validate(
@@ -4520,6 +5035,7 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
     final roleController = TextEditingController(text: existing?.roleOrTitle ?? '');
     final orcidController = TextEditingController(text: existing?.orcid ?? '');
     final fundingController = TextEditingController(text: existing?.fundingAcknowledgment ?? '');
+    final footnoteController = TextEditingController(text: existing?.authorFootnote ?? '');
     final selectedAffils = Set<String>.from(existing?.affiliationIds ?? []);
     bool isCorresponding = existing?.isCorresponding ?? false;
 
@@ -4626,6 +5142,14 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                     hintText: 'Supported by Grant #...',
                   ),
                 ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: footnoteController,
+                  decoration: const InputDecoration(
+                    labelText: 'Author Footnote (Optional)',
+                    hintText: 'e.g. Work done while at ... or Equal contribution.',
+                  ),
+                ),
               ],
             ),
           ),
@@ -4655,6 +5179,7 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
         roleOrTitle: roleController.text.trim().isNotEmpty ? roleController.text.trim() : null,
         isCorresponding: isCorresponding,
         fundingAcknowledgment: fundingController.text.trim().isNotEmpty ? fundingController.text.trim() : null,
+        authorFootnote: footnoteController.text.trim().isNotEmpty ? footnoteController.text.trim() : null,
       );
 
       setState(() {
@@ -4952,12 +5477,16 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                   value: 'ieee_conference',
                   child: Text('IEEE Conference Paper', overflow: TextOverflow.ellipsis),
                 ),
+                DropdownMenuItem(
+                  value: 'ieeetran_research_article',
+                  child: Text('IEEEtran Two-Column Research Paper', overflow: TextOverflow.ellipsis),
+                ),
               ],
               onChanged: (val) {
                 if (val != null) {
                   setState(() {
                     _documentTemplate = val;
-                    if (val == 'ieee_conference') {
+                    if (val == 'ieee_conference' || val == 'ieeetran_research_article') {
                       _pageLayout = 'two_column_academic';
                       _citationStyle = 'ieee';
                     }
@@ -4965,6 +5494,69 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                 }
               },
             ),
+            if (_documentTemplate == 'ieeetran_research_article') ...[
+              const SizedBox(height: 8),
+              SwitchListTile(
+                key: const ValueKey('switch-ieeetran-index-terms'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Include Index Terms block (Optional)'),
+                subtitle: const Text('Off by default to match IEEEtran reference layout.'),
+                value: _includeIndexTerms,
+                onChanged: (val) => setState(() => _includeIndexTerms = val),
+              ),
+              SwitchListTile(
+                key: const ValueKey('switch-ieeetran-preprint-overlay'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: const Text('arXiv Preprint Margin Stamp (Optional)'),
+                subtitle: const Text('Disabled by default; renders supplied arXiv metadata vertically on page 1.'),
+                value: _preprintOverlayEnabled,
+                onChanged: (val) => setState(() => _preprintOverlayEnabled = val),
+              ),
+              if (_preprintOverlayEnabled) ...[
+                const SizedBox(height: 6),
+                TextField(
+                  controller: _arxivIdController,
+                  decoration: const InputDecoration(
+                    labelText: 'arXiv Identifier (e.g. 2607.01904)',
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _arxivVersionController,
+                        decoration: const InputDecoration(
+                          labelText: 'Version (e.g. v3)',
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _arxivSubjectController,
+                        decoration: const InputDecoration(
+                          labelText: 'Subject (e.g. cs.SE)',
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: _arxivDateController,
+                  decoration: const InputDecoration(
+                    labelText: 'Submission Date (e.g. 10 Nov 2026)',
+                    isDense: true,
+                  ),
+                ),
+              ],
+            ],
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               key: const ValueKey('page-layout-selector'),

@@ -125,6 +125,7 @@ async def generate_long_form_manuscript(
         planned_figures = plan_figure_placements(
             figures=analyzed_figures,
             section_ids=[s.id for s in plan.sections],
+            document_template=getattr(brief.preferences, "document_template", "default"),
         )
         for fig in planned_figures:
             if fig.related_section and fig.placement_status != "omitted":
@@ -247,6 +248,9 @@ async def generate_long_form_manuscript(
         authors=getattr(brief.preferences, "authors", None),
         affiliations=getattr(brief.preferences, "affiliations", None),
         figures=planned_figures if planned_figures else None,
+        include_index_terms=getattr(brief.preferences, "include_index_terms", None),
+        preprint_overlay=getattr(brief.preferences, "preprint_overlay", None),
+        publication_statements=getattr(brief.preferences, "publication_statements", None),
     )
 
     if planned_figures:

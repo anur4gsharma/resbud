@@ -119,7 +119,10 @@
     "document_template": "default",
     "authors": null,
     "affiliations": null,
-    "figures": null
+    "figures": null,
+    "include_index_terms": null,
+    "preprint_overlay": null,
+    "publication_statements": null
   },
   "review_warnings": [
     {

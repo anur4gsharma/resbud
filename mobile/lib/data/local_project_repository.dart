@@ -8,7 +8,7 @@ import 'package:sqflite/sqflite.dart';
 import 'project_figure.dart';
 import 'project_image_storage.dart';
 
-const currentDatabaseSchemaVersion = 4;
+const currentDatabaseSchemaVersion = 5;
 const _databaseFileName = 'resbud_projects.sqlite';
 
 enum PaperVersionOrigin { generation, sectionAcceptance, manualEdit, import }
@@ -158,6 +158,9 @@ class SavedManuscript {
     final lower = template.toLowerCase();
     if (lower == 'default' || lower == 'academic_standard' || lower == 'standard') {
       return 'Academic Standard';
+    }
+    if (lower == 'ieeetran_research_article' || lower.contains('ieeetran')) {
+      return 'IEEEtran Two-Column Research Paper';
     }
     if (lower.contains('ieee')) return 'IEEE Conference';
     if (lower.contains('nature')) return 'Nature';
@@ -485,6 +488,28 @@ class LocalProjectRepository {
       orderBy: 'figure_number ASC, id ASC',
     );
     return rows.map(ProjectFigure.fromDatabaseRow).toList(growable: false);
+  }
+
+  /// List reusable stored figures across other saved projects so users can restore assets.
+  Future<List<ProjectFigure>> listReusableFiguresAcrossProjects({
+    String? excludeProjectId,
+  }) async {
+    final rows = await _database.query(
+      'project_figures',
+      where: excludeProjectId != null ? 'project_id != ?' : null,
+      whereArgs: excludeProjectId != null ? [excludeProjectId] : null,
+      orderBy: 'created_at DESC',
+      limit: 50,
+    );
+    final result = <ProjectFigure>[];
+    for (final row in rows) {
+      final fig = ProjectFigure.fromDatabaseRow(row);
+      final bytes = fig.storageKey.isNotEmpty ? await getFigureBytes(fig.storageKey) : null;
+      if (bytes != null && bytes.isNotEmpty) {
+        result.add(fig.copyWith(cachedBytes: bytes));
+      }
+    }
+    return result;
   }
 
   /// Returns all figures for [projectId] with binary bytes hydrated from
@@ -1073,6 +1098,14 @@ class LocalProjectRepository {
         preferred_placement TEXT NOT NULL DEFAULT 'after_paragraph',
         referenced_in_text INTEGER NOT NULL DEFAULT 0,
         placement_status TEXT NOT NULL DEFAULT 'unplaced',
+        figure_id TEXT,
+        asset_id TEXT,
+        placement_priority TEXT NOT NULL DEFAULT 'medium',
+        figure_group_id TEXT,
+        panel_label TEXT,
+        source_provenance TEXT NOT NULL DEFAULT 'user_upload',
+        approval_status TEXT NOT NULL DEFAULT 'pending',
+        analysis_confidence REAL,
         storage_key TEXT NOT NULL,
         created_at TEXT NOT NULL,
         PRIMARY KEY (project_id, id),
@@ -1165,6 +1198,32 @@ class LocalProjectRepository {
       }
       await db.update('database_meta', {'schema_version': 4}, where: 'id = 1');
       version = 4;
+    }
+    if (version == 4) {
+      final info = await db.rawQuery("PRAGMA table_info('project_figures')");
+      final existingCols = info
+          .map((row) => row['name'] as String?)
+          .whereType<String>()
+          .toSet();
+      const missingColsV5 = <String, String>{
+        'figure_id': 'TEXT',
+        'asset_id': 'TEXT',
+        'placement_priority': "TEXT NOT NULL DEFAULT 'medium'",
+        'figure_group_id': 'TEXT',
+        'panel_label': 'TEXT',
+        'source_provenance': "TEXT NOT NULL DEFAULT 'user_upload'",
+        'approval_status': "TEXT NOT NULL DEFAULT 'pending'",
+        'analysis_confidence': 'REAL',
+      };
+      for (final entry in missingColsV5.entries) {
+        if (!existingCols.contains(entry.key)) {
+          await db.execute(
+            'ALTER TABLE project_figures ADD COLUMN ${entry.key} ${entry.value}',
+          );
+        }
+      }
+      await db.update('database_meta', {'schema_version': 5}, where: 'id = 1');
+      version = 5;
     }
     if (version != newVersion)
       throw StateError('No migration found for local database version');
