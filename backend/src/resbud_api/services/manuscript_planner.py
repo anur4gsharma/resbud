@@ -48,9 +48,11 @@ def _extract_domain_keywords(brief: ResearchBrief) -> list[str]:
             break
     if len(extracted) < 3:
         if brief.project.research_field:
-            extracted.append(brief.project.research_field.strip())
+            clean_field = brief.project.research_field.strip()[:100]
+            if clean_field and clean_field not in extracted:
+                extracted.append(clean_field)
         extracted.extend(["Empirical Methodology", "Quantitative Benchmark", "System Evaluation"])
-    return extracted[:6]
+    return [kw.strip()[:100] for kw in extracted[:6] if kw.strip()]
 
 
 def _extract_terminology_glossary(brief: ResearchBrief) -> dict[str, str]:
@@ -154,12 +156,14 @@ def _synthesize_abstract(brief: ResearchBrief, target_words: int) -> str:
         )
 
     abstract = (
-        f"This study investigates whether {question} within the context of {field}. Addressing key challenges in "
-        f"{title.lower()}, we present {contribution}. Through {method}, we examine operational behavior, "
-        f"systematic failure modes, and statistical indicators under controlled experimental conditions. {findings_clause} "
-        f"Although {limitations} introduce boundary conditions for deployment, these findings "
+        f"This study investigates whether {question[:1000]} within the context of {field[:200]}. Addressing key challenges in "
+        f"{title.lower()[:300]}, we present {contribution[:900]}. Through {method[:900]}, we examine operational behavior, "
+        f"systematic failure modes, and statistical indicators under controlled experimental conditions. {findings_clause[:500]} "
+        f"Although {limitations[:400]} introduce boundary conditions for deployment, these findings "
         f"provide verifiable insights and foundational guidance for subsequent methodological refinement and reproducible scientific deployment."
     )
+    if len(abstract) > 4000:
+        abstract = abstract[:3997].rstrip() + "..."
     return abstract
 
 
@@ -243,9 +247,9 @@ def create_manuscript_plan(
 
         planned_sections.append(
             PlannedSection(
-                id=sec_id,
-                heading=plan.heading,
-                purpose=plan.purpose,
+                id=sec_id[:40],
+                heading=plan.heading.strip()[:150],
+                purpose=plan.purpose.strip()[:800],
                 allocated_words=alloc_words,
                 subsections=subsections,
                 available_evidence=evidence,

@@ -1093,7 +1093,8 @@ class _ProjectListPageState extends State<ProjectListPage>
 
   Future<void> _openManuscript(SavedManuscript manuscript, PaperWorkspaceMode mode) async {
     final project = await widget.repository.getProject(manuscript.projectId);
-    final version = await widget.repository.getCurrentPaperVersion(manuscript.projectId) ??
+    final version = await widget.repository.getPaperVersion(manuscript.id) ??
+        await widget.repository.getCurrentPaperVersion(manuscript.projectId) ??
         (await widget.repository.listPaperVersions(manuscript.projectId))
             .where((v) => v.id == manuscript.id)
             .firstOrNull;

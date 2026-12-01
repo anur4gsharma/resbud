@@ -241,9 +241,9 @@ void main() {
     );
 
     try {
-      // Verify schema version is now 3
+      // Verify schema version is migrated cleanly to currentDatabaseSchemaVersion
       final metaRows = await repository.database.query('database_meta');
-      expect(metaRows.first['schema_version'], 3);
+      expect(metaRows.first['schema_version'], currentDatabaseSchemaVersion);
 
       // Verify all 3 projects exist
       final projects = await repository.listProjects();

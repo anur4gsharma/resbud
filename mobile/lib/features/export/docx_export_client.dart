@@ -162,6 +162,12 @@ class DocxExportApiClient implements PaperExportApi {
     if (_ownsClient) _client.close();
   }
 
+  String _encodeExportPaper(PaperDraftPayload paper) {
+    final jsonMap = Map<String, Object?>.from(paper.toJson())
+      ..remove('include_review_notes_appendix');
+    return jsonEncode(jsonMap);
+  }
+
   @override
   Future<DocxExportResult> exportDocx(
     PaperDraftPayload paper, {
@@ -177,7 +183,7 @@ class DocxExportApiClient implements PaperExportApi {
       headers['authorization'] = 'Bearer ${token.trim()}';
     }
 
-    final payloadJson = jsonEncode(paper.toJson());
+    final payloadJson = _encodeExportPaper(paper);
     final effectiveLayout = layout ?? paper.pageLayout;
     final exportUri = _buildExportUri(
       '/api/v1/exports/docx',
@@ -250,7 +256,7 @@ class DocxExportApiClient implements PaperExportApi {
       headers['authorization'] = 'Bearer ${token.trim()}';
     }
 
-    final payloadJson = jsonEncode(paper.toJson());
+    final payloadJson = _encodeExportPaper(paper);
     final effectiveLayout = layout ?? paper.pageLayout;
     final exportUri = _buildExportUri(
       '/api/v1/exports/pdf',

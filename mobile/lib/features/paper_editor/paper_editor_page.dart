@@ -77,6 +77,8 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
   bool _isSaving = false;
   bool _isExporting = false;
   bool _includeReviewNotesAppendix = false;
+  bool _isRecoveredVersion = false;
+  int _editRevision = 0;
   String? _activeRegeneratingSectionId;
   final Set<String> _previewingSectionIds = {};
   Timer? _autosaveTimer;
@@ -101,7 +103,12 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
       _includeReviewNotesAppendix = true;
     }
     _currentVersion = widget.initialVersion;
+    _isRecoveredVersion =
+        _currentVersion.metadata?['restored_from_version_number'] != null;
     _paper = PaperDraftPayload.fromJson(_currentVersion.paper);
+    if (_paper.includeReviewNotesAppendix) {
+      _includeReviewNotesAppendix = true;
+    }
     _titleController = TextEditingController(text: _paper.title);
     _abstractController = TextEditingController(text: _paper.abstractText);
     _titleUndoController = UndoHistoryController();
@@ -125,13 +132,7 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
     }
   }
 
-  void _markDirty() {
-    if (_saveStatus != EditorSaveStatus.unsaved && mounted) {
-      setState(() {
-        _isDirty = true;
-        _saveStatus = EditorSaveStatus.unsaved;
-      });
-    }
+  void _armAutosaveTimer() {
     _autosaveTimer?.cancel();
     if (widget.enableAutosaveTimer && !Platform.environment.containsKey('FLUTTER_TEST')) {
       _autosaveTimer = Timer(const Duration(milliseconds: 1800), () {
@@ -140,6 +141,42 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
         }
       });
     }
+  }
+
+  void _markDirty() {
+    _editRevision++;
+    if ((_saveStatus != EditorSaveStatus.unsaved || !_isDirty) && mounted) {
+      setState(() {
+        _isDirty = true;
+        _saveStatus = EditorSaveStatus.unsaved;
+      });
+    }
+    _armAutosaveTimer();
+  }
+
+  PaperDraftPayload _snapshotPaperFromControllers({
+    List<PaperSectionPayload>? sectionsOverride,
+    List<ReviewWarningPayload>? warningsOverride,
+    List<StructuredFigurePayload>? figuresOverride,
+  }) {
+    final baseSections = sectionsOverride ??
+        _paper.sections
+            .map((section) {
+              final controller = _sectionControllers[section.id];
+              return controller == null
+                  ? section
+                  : section.copyWith(content: controller.text);
+            })
+            .toList(growable: false);
+    final rawTitle = _titleController.text.trim();
+    return _paper.copyWith(
+      title: rawTitle.isEmpty ? _paper.title : rawTitle,
+      abstractText: _abstractController.text.trim(),
+      sections: baseSections,
+      reviewWarnings: warningsOverride ?? _paper.reviewWarnings,
+      figures: figuresOverride ?? _paper.figures,
+      includeReviewNotesAppendix: _includeReviewNotesAppendix,
+    );
   }
 
   @override
@@ -223,22 +260,13 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
     final title = _titleController.text.trim();
     if (title.isEmpty) return; // Do not autosave blank title
 
+    final saveRevision = _editRevision;
     setState(() {
       _isSaving = true;
       _saveStatus = EditorSaveStatus.saving;
     });
 
-    final updatedSections = _paper.sections.map((section) {
-      final controller = _sectionControllers[section.id];
-      final newContent = controller?.text ?? section.content;
-      return section.copyWith(content: newContent);
-    }).toList(growable: false);
-
-    final updatedPaper = _paper.copyWith(
-      title: title,
-      abstractText: _abstractController.text.trim(),
-      sections: updatedSections,
-    );
+    final updatedPaper = _snapshotPaperFromControllers();
 
     try {
       final savedVersion = await widget.repository.savePaperVersion(
@@ -252,18 +280,24 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
         },
       );
       if (!mounted) return;
+      final stillClean = _editRevision == saveRevision;
       setState(() {
         _currentVersion = savedVersion;
         _paper = updatedPaper;
         _versionsFuture = widget.repository.listPaperVersions(widget.project.id);
-        _isDirty = false;
+        _isDirty = !stillClean;
         _isSaving = false;
-        _saveStatus = EditorSaveStatus.saved;
+        _saveStatus = stillClean ? EditorSaveStatus.saved : EditorSaveStatus.unsaved;
+        _isRecoveredVersion = false;
       });
+      if (!stillClean) {
+        _armAutosaveTimer();
+      }
     } on Object {
       if (!mounted) return;
       setState(() {
         _isSaving = false;
+        _isDirty = true;
         _saveStatus = EditorSaveStatus.saveFailed;
       });
     }
@@ -278,22 +312,13 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
       return;
     }
 
+    final saveRevision = _editRevision;
     setState(() {
       _isSaving = true;
       _saveStatus = EditorSaveStatus.saving;
     });
 
-    final updatedSections = _paper.sections.map((section) {
-      final controller = _sectionControllers[section.id];
-      final newContent = controller?.text ?? section.content;
-      return section.copyWith(content: newContent);
-    }).toList(growable: false);
-
-    final updatedPaper = _paper.copyWith(
-      title: title,
-      abstractText: _abstractController.text.trim(),
-      sections: updatedSections,
-    );
+    final updatedPaper = _snapshotPaperFromControllers();
 
     try {
       final savedVersion = await widget.repository.savePaperVersion(
@@ -306,25 +331,42 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
         },
       );
       if (!mounted) return;
+      final stillClean = _editRevision == saveRevision;
       setState(() {
         _currentVersion = savedVersion;
         _paper = updatedPaper;
         _versionsFuture = widget.repository.listPaperVersions(widget.project.id);
-        _isDirty = false;
+        _isDirty = !stillClean;
         _isSaving = false;
-        _saveStatus = EditorSaveStatus.saved;
+        _saveStatus = stillClean ? EditorSaveStatus.saved : EditorSaveStatus.unsaved;
+        _isRecoveredVersion = false;
       });
+      if (!stillClean) {
+        _armAutosaveTimer();
+      }
       _showFeedback('Version ${savedVersion.versionNumber} saved.');
     } on Object {
       if (!mounted) return;
       setState(() {
         _isSaving = false;
+        _isDirty = true;
         _saveStatus = EditorSaveStatus.saveFailed;
       });
-      _showFeedback(
-        'Could not save your changes. Your unsaved edits are preserved in the editor.',
-        isError: true,
-      );
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            backgroundColor: Theme.of(context).colorScheme.error,
+            content: const Text(
+              'Could not save your changes. Your unsaved edits are preserved in the editor.',
+            ),
+            action: SnackBarAction(
+              label: 'Retry Save',
+              textColor: Colors.white,
+              onPressed: _saveManualEdits,
+            ),
+          ),
+        );
     }
   }
 
@@ -512,7 +554,7 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
 
       final regenRequest = SectionRegenerationRequest.create(
         generationRequest: genRequest,
-        currentPaper: _paper,
+        currentPaper: _snapshotPaperFromControllers(),
         sectionId: section.id,
         userInstruction: instruction,
       );
@@ -664,7 +706,8 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
       return;
     }
 
-    final updatedSections = _paper.sections.map((s) {
+    final livePaper = _snapshotPaperFromControllers();
+    final updatedSections = livePaper.sections.map((s) {
       if (s.id == currentSection.id) {
         return replacement;
       }
@@ -672,14 +715,22 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
     }).toList(growable: false);
 
     final updatedWarnings = [
-      ..._paper.reviewWarnings.where((w) => w.sectionId != currentSection.id),
+      ...livePaper.reviewWarnings.where((w) => w.sectionId != currentSection.id),
       ...result.response.reviewWarnings,
     ];
 
-    final updatedPaper = _paper.copyWith(
+    final updatedPaper = livePaper.copyWith(
       sections: updatedSections,
       reviewWarnings: updatedWarnings,
     );
+
+    final targetController = _sectionControllers[currentSection.id];
+    if (targetController != null) {
+      targetController.removeListener(_markDirty);
+      targetController.text = replacement.content;
+      targetController.addListener(_markDirty);
+    }
+    final saveRevision = _editRevision;
 
     try {
       final savedVersion = await widget.repository.savePaperVersion(
@@ -693,18 +744,24 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
         },
       );
       if (!mounted) return;
+      final stillClean = _editRevision == saveRevision;
       setState(() {
         _currentVersion = savedVersion;
         _paper = updatedPaper;
         _versionsFuture = widget.repository.listPaperVersions(widget.project.id);
-        _sectionControllers[currentSection.id]?.text = replacement.content;
-        _isDirty = false;
+        _isDirty = !stillClean;
+        _saveStatus = stillClean ? EditorSaveStatus.saved : EditorSaveStatus.unsaved;
+        _isRecoveredVersion = false;
       });
       _showFeedback(
         'Accepted replacement for ${currentSection.heading}. Saved as Version ${savedVersion.versionNumber}.',
       );
     } on Object {
       if (!mounted) return;
+      setState(() {
+        _isDirty = true;
+        _saveStatus = EditorSaveStatus.saveFailed;
+      });
       _showFeedback(
         'Failed to save replacement. Your previous draft version remains active.',
         isError: true,
@@ -803,8 +860,16 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
             ? buffer.toString().trim()
             : '$currentText\n${buffer.toString()}';
         controller.text = newText;
-        _saveManualEdits();
-        _showFeedback('Inserted $count image${count == 1 ? '' : 's'} into ${section.heading}');
+        final updatedFigs = await widget.repository.listProjectFigures(widget.project.id);
+        _paper = _paper.copyWith(
+          figures: updatedFigs
+              .map((f) => StructuredFigurePayload.fromJson(f.toStructuredFigureMap()))
+              .toList(growable: false),
+        );
+        await _saveManualEdits();
+        if (mounted) {
+          _showFeedback('Inserted $count image${count == 1 ? '' : 's'} into ${section.heading}');
+        }
       }
     } catch (e) {
       _showFeedback('Failed to insert image: $e', isError: true);
@@ -1043,6 +1108,25 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
                 color: textColor,
               ),
             ),
+            if (_isRecoveredVersion) ...[
+              const SizedBox(width: 4),
+              Container(
+                key: const ValueKey('recovered-version-badge'),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                decoration: BoxDecoration(
+                  color: Colors.teal.shade50,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+                child: Text(
+                  'Recovered',
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.teal.shade800,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -1231,8 +1315,12 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
   }
 
   void _loadVersion(PaperVersion version) {
+    _autosaveTimer?.cancel();
     _currentVersion = version;
+    _isRecoveredVersion =
+        version.metadata?['restored_from_version_number'] != null;
     _paper = PaperDraftPayload.fromJson(version.paper);
+    _includeReviewNotesAppendix = _paper.includeReviewNotesAppendix;
 
     _titleController.removeListener(_markDirty);
     _titleController.text = _paper.title;
@@ -1241,6 +1329,17 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
     _abstractController.removeListener(_markDirty);
     _abstractController.text = _paper.abstractText;
     _abstractController.addListener(_markDirty);
+
+    final activeIds = _paper.sections.map((s) => s.id).toSet();
+    final staleIds = _sectionControllers.keys
+        .where((id) => !activeIds.contains(id))
+        .toList(growable: false);
+    for (final staleId in staleIds) {
+      _sectionControllers.remove(staleId)?.dispose();
+      _sectionUndoControllers.remove(staleId)?.dispose();
+      _sectionKeys.remove(staleId);
+      _previewingSectionIds.remove(staleId);
+    }
 
     for (final section in _paper.sections) {
       final controller = _sectionControllers[section.id];
@@ -1252,10 +1351,13 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
         final newController = TextEditingController(text: section.content);
         newController.addListener(_markDirty);
         _sectionControllers[section.id] = newController;
+        _sectionUndoControllers[section.id] = UndoHistoryController();
         _sectionKeys[section.id] = GlobalKey();
       }
     }
+    _editRevision++;
     _isDirty = false;
+    _saveStatus = EditorSaveStatus.saved;
     setState(() {});
   }
 
@@ -2265,7 +2367,15 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
                                       setState(() => _editorSubArea = 1);
                                       WidgetsBinding.instance.addPostFrameCallback((_) => _jumpToSection(id));
                                     },
-                                    onToggleAppendix: (val) => setState(() => _includeReviewNotesAppendix = val),
+                                    onToggleAppendix: (val) {
+                                      setState(() {
+                                        _includeReviewNotesAppendix = val;
+                                        _paper = _paper.copyWith(
+                                          includeReviewNotesAppendix: val,
+                                        );
+                                      });
+                                      _markDirty();
+                                    },
                                   ),
                       ),
                     ],

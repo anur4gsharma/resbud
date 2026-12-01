@@ -197,7 +197,7 @@ void main() {
     await scrollTo(tester, generateBtn);
     await tester.tap(generateBtn);
     await tester.pump();
-    for (var i = 0; i < 60 && fakeApi.callCount == 0; i++) {
+    for (var i = 0; i < 60 && find.text('Review generated draft').evaluate().isEmpty; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
@@ -208,9 +208,9 @@ void main() {
     expect(fakeApi.callCount, 1);
     expect(fakeApi.lastRequest?.project.title, 'Deep Learning in Oncology');
 
-    // Preview dialog appears with warnings
+    // Preview dialog appears with warnings (title also visible in persisted card)
     expect(find.text('Review generated draft'), findsOneWidget);
-    expect(find.text('Test Paper Title'), findsOneWidget);
+    expect(find.text('Test Paper Title'), findsAtLeastNWidgets(1));
     expect(find.text('Save generated paper'), findsOneWidget);
 
     // Accept preview -> save Version 1

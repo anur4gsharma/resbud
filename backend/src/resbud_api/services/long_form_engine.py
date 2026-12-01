@@ -57,6 +57,16 @@ def _extract_section_summary(section: PaperSection) -> str:
     return f"Section '{section.heading}' concluded its analysis."
 
 
+def _map_provider_exception_status(exc: Exception) -> int:
+    if isinstance(exc, (ProviderTimeout, TimeoutError)):
+        return 504
+    if isinstance(exc, ProviderRateLimited):
+        return 429
+    if isinstance(exc, ProviderUnavailable):
+        return 503
+    return 502
+
+
 def _create_fallback_section(section_plan: PlannedSection, error_message: str) -> PaperSection:
     """Construct an informative fallback section when provider generation encounters an interruption."""
     subsections_text = "\n".join(
@@ -70,7 +80,7 @@ def _create_fallback_section(section_plan: PlannedSection, error_message: str) -
     )
     return PaperSection(
         id=section_plan.id,
-        heading=section_plan.heading,
+        heading=section_plan.heading[:150],
         content=fallback_content,
         state="needs_input",
     )
@@ -111,6 +121,8 @@ async def generate_long_form_manuscript(
     assembled_sections: list[PaperSection] = []
     failure_warnings: list[ReviewWarning] = []
     previous_summary: str | None = None
+    succeeded_sections = 0
+    last_provider_exc: Exception | None = None
 
     # Stage 2: Controlled Section-by-Section Expansion
     for section_plan in plan.sections:
@@ -135,6 +147,7 @@ async def generate_long_form_manuscript(
                 )
                 break
             except (TimeoutError, ProviderRateLimited) as exc:
+                last_provider_exc = exc
                 last_error = type(exc).__name__
                 if attempt <= max_retries_per_section:
                     await asyncio.sleep(1.5 * attempt)
@@ -145,12 +158,14 @@ async def generate_long_form_manuscript(
                 ProviderInvalidResponse,
                 Exception,
             ) as exc:
+                last_provider_exc = exc
                 last_error = type(exc).__name__
                 if attempt <= max_retries_per_section:
                     await asyncio.sleep(1.0 * attempt)
                     continue
 
         if section is not None:
+            succeeded_sections += 1
             # Stage 2b: Actual Depth Validation and Bounded Continuation (Prompt 3)
             val_result = validate_section_depth(section, section_plan, brief)
             if val_result.is_under_generated:
@@ -161,20 +176,29 @@ async def generate_long_form_manuscript(
                     val_result=val_result,
                     provider=provider,
                 )
+            if len(section.heading) > 150:
+                section = section.model_copy(update={"heading": section.heading[:150]})
             assembled_sections.append(section)
             previous_summary = _extract_section_summary(section)
         else:
             # Resilient partial recovery: never discard the rest of the manuscript
             fallback = _create_fallback_section(section_plan, last_error or "interrupted")
             assembled_sections.append(fallback)
+            warn_msg = (
+                f"Section '{section_plan.heading[:150]}' could not be completed during "
+                "initial synthesis and requires regeneration."
+            )
             failure_warnings.append(
                 ReviewWarning(
                     code="GENERAL_REVIEW",
-                    message=f"Section '{section_plan.heading}' could not be completed during initial synthesis and requires regeneration.",
+                    message=warn_msg[:1000],
                     severity="warning",
                     section_id=section_plan.id,
                 )
             )
+
+    if succeeded_sections == 0 and last_provider_exc is not None:
+        raise ResbudError(_map_provider_exception_status(last_provider_exc)) from last_provider_exc
 
     # Stage 3: Manuscript Assembly & Completion Reporting (Requirement 4)
     words_per_section = {s.id: count_words(s.content) for s in assembled_sections}
@@ -197,13 +221,14 @@ async def generate_long_form_manuscript(
     else:
         completion_status = "under_generated"
 
+    safe_keywords = [kw.strip()[:100] for kw in plan.keywords if kw and kw.strip()][:10]
     paper = PaperDraft(
         schema_version=1,
-        title=plan.title,
-        abstract=plan.abstract,
-        keywords=plan.keywords,
-        sections=assembled_sections,
-        references=list(brief.references),
+        title=plan.title.strip()[:300],
+        abstract=plan.abstract.strip()[:6000],
+        keywords=safe_keywords,
+        sections=assembled_sections[:15],
+        references=list(brief.references)[:50],
         review_warnings=[],
         page_layout=brief.preferences.page_layout,
         document_template=getattr(brief.preferences, "document_template", "default"),
@@ -232,7 +257,14 @@ async def generate_long_form_manuscript(
         f"Generated {generated_words} of {requested_words} requested words across {len(assembled_sections)} sections."
     )
     if evidence_restrictions:
-        completion_msg += f" Limitations: {evidence_restrictions[0]}."
+        restriction_snippet = evidence_restrictions[0].strip()
+        remaining = max(0, 1000 - len(completion_msg) - 16)
+        if remaining >= 20 and restriction_snippet:
+            if len(restriction_snippet) > remaining:
+                restriction_snippet = restriction_snippet[: remaining - 3].rstrip() + "..."
+            completion_msg += f" Limitations: {restriction_snippet}."
+    if len(completion_msg) > 1000:
+        completion_msg = completion_msg[:997].rstrip() + "..."
     completion_warning = ReviewWarning(
         code="GENERAL_REVIEW",
         message=completion_msg,
@@ -242,14 +274,19 @@ async def generate_long_form_manuscript(
         section_id=None,
     )
 
-    raw_warnings = [completion_warning] + integrity_warnings + failure_warnings
+    raw_warnings = [completion_warning] + list(paper.review_warnings) + integrity_warnings + failure_warnings
     seen_warn_keys: set[tuple[str, str | None, str]] = set()
-    all_warnings: list[ReviewWarning] = []
+    severity_rank = {"critical": 0, "warning": 1, "info": 2}
+    deduped_warnings: list[ReviewWarning] = []
     for w in raw_warnings:
-        key = (w.code, w.section_id, w.message)
+        msg = w.message.strip()[:1000] if len(w.message) > 1000 else w.message
+        normalized = w if msg == w.message else w.model_copy(update={"message": msg})
+        key = (normalized.code, normalized.section_id, normalized.message)
         if key not in seen_warn_keys:
             seen_warn_keys.add(key)
-            all_warnings.append(w)
+            deduped_warnings.append(normalized)
+    deduped_warnings.sort(key=lambda w: severity_rank.get(w.severity, 3))
+    all_warnings = deduped_warnings[:100]
     paper = paper.model_copy(update={"review_warnings": all_warnings})
 
     elapsed_ms = int((perf_counter() - started) * 1000)

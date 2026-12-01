@@ -288,6 +288,9 @@ void main() {
 
     await tester.tap(find.text('Generate'));
     await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
     await tester.pumpAndSettle();
 
     expect(fakeApi.callCount, 1);
@@ -317,13 +320,17 @@ void main() {
     expect(versions.first.origin, PaperVersionOrigin.generation);
   });
 
-  testWidgets('generation preview can be dismissed with keep editing without saving version', (
+  testWidgets('generation persists version immediately and keep editing preserves saved version', (
     tester,
   ) async {
     await pumpInput(tester);
     await populateValidInputs(tester);
 
     await tester.tap(find.text('Generate'));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Review generated draft'), findsOneWidget);
@@ -334,7 +341,9 @@ void main() {
     final versions = await tester.runAsync(
       () => repository.listPaperVersions(project.id),
     );
-    expect(versions, isEmpty);
+    expect(versions, isNotNull);
+    expect(versions!.length, 1);
+    expect(versions.first.origin, PaperVersionOrigin.generation);
   });
 
   testWidgets('generation failure preserves data and offers safe retry', (
@@ -373,6 +382,9 @@ void main() {
     // Retry dialog confirmation retries generation
     await tester.tap(find.text('Retry'));
     await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
     await tester.pumpAndSettle();
 
     expect(fakeApi.callCount, 2);
@@ -398,6 +410,9 @@ void main() {
     expect(fakeApi.callCount, 1);
 
     await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Review generated draft'), findsOneWidget);
@@ -510,6 +525,9 @@ Depolarizing noise only.
     final genBtn = find.byKey(const ValueKey('button-generate-paper-docmode'));
     await tester.tap(genBtn);
     await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
     await tester.pumpAndSettle();
 
     // Expect preview dialog to appear

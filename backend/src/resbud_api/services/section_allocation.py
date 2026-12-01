@@ -169,12 +169,12 @@ def compute_adaptive_section_budgets(
                 mapped_weights[canonical] = base_weights.get("conclusion", 0.08)
             else:
                 mapped_weights[canonical] = 0.15
-        active_weights = mapped_weights
+        active_weights = mapped_weights or base_weights
     else:
         active_weights = base_weights
 
     # Normalize active weights to sum exactly to 1.0
-    sum_weights = sum(active_weights.values())
+    sum_weights = sum(active_weights.values()) or 1.0
     normalized_weights = {k: v / sum_weights for k, v in active_weights.items()}
 
     # 7. Construct SectionBlueprints with Detailed Heading and Purpose

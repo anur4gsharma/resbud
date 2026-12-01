@@ -446,8 +446,9 @@ def test_pdf_export_with_placement_metadata_and_diverse_formats() -> None:
 
 def test_pdf_academic_font_registration_and_times_new_roman() -> None:
     """Verify that ReportLab academic fonts prioritize TrueType Times New Roman and exports cleanly."""
-    from resbud_api.services.markdown_renderer import setup_reportlab_academic_fonts
     from reportlab.pdfbase import pdfmetrics
+
+    from resbud_api.services.markdown_renderer import setup_reportlab_academic_fonts
 
     font_family = setup_reportlab_academic_fonts()
     assert font_family in ("AcademicSerif", "Times-Roman")

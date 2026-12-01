@@ -146,6 +146,9 @@ Under phenomenological noise model with 0.1% physical error rate, logical error 
     final genBtn = find.byKey(const ValueKey('button-generate-paper-docmode'));
     await tester.tap(genBtn);
     await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
     await tester.pumpAndSettle();
 
     // Directly reaches preview dialog without blocking
@@ -215,6 +218,9 @@ Under phenomenological noise model with 0.1% physical error rate, logical error 
     final genBtn = find.byKey(const ValueKey('button-generate-paper-docmode'));
     await tester.tap(genBtn);
     await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
     await tester.pumpAndSettle();
 
     // Verify AI Additional Information panel is now visible
@@ -255,6 +261,9 @@ Under phenomenological noise model with 0.1% physical error rate, logical error 
     expect(confirmBtn, findsOneWidget);
     await tester.tap(confirmBtn);
     await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
     await tester.pumpAndSettle();
 
     // Generation proceeds and opens review dialog
@@ -331,6 +340,9 @@ Under phenomenological noise model with 0.1% physical error rate, logical error 
     await tester.pumpAndSettle();
     await tester.tap(genBtn);
     await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
     await tester.pumpAndSettle();
 
     // Directly reaches preview dialog without blocking

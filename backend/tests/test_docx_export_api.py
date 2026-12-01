@@ -439,8 +439,8 @@ def test_docx_fixed_layout_tables_post_equation_period_inline_headings_and_tab_m
 
 def test_docx_titles_and_headings_are_times_new_roman() -> None:
     """Verify that titles, headings, and document defaults explicitly enforce Times New Roman."""
-    import zipfile
     import xml.etree.ElementTree as ET
+    import zipfile
 
     paper = copy.deepcopy(PAPER)
     paper["sections"][0]["content"] = (

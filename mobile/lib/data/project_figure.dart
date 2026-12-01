@@ -86,6 +86,13 @@ class ProjectFigure {
     'alt_text': altText,
     'placement': placement.value,
     'section_id': sectionId,
+    'category': category,
+    'title': title,
+    'target_anchor': targetAnchor,
+    'placement_rationale': placementRationale,
+    'preferred_placement': preferredPlacement,
+    'referenced_in_text': referencedInText ? 1 : 0,
+    'placement_status': placementStatus,
     'storage_key': storageKey,
     'created_at': createdAt.toIso8601String(),
   };

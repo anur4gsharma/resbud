@@ -104,6 +104,7 @@ class ProjectInputPage extends StatefulWidget {
 class _ProjectInputPageState extends State<ProjectInputPage> {
   final _formKey = GlobalKey<FormState>();
   final _scrollController = ScrollController();
+  late LocalProject _currentProject;
   late final Map<String, TextEditingController> _controllers;
   late final Map<String, String> _statuses;
   late Future<List<PaperVersion>> _versions;
@@ -121,6 +122,10 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
   GenerationPhase _generationPhase = GenerationPhase.ready;
   GenerationResult? _generationResult;
   GenerationApiFailure? _generationFailure;
+  int _generationEpoch = 0;
+  PaperVersion? _persistedVersionForResult;
+  bool _manuscriptSaveFailed = false;
+  String? _analysisWarningMessage;
   String? _importMessage;
   String? _importedSummaryDetails;
   bool _importError = false;
@@ -143,14 +148,15 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
   @override
   void initState() {
     super.initState();
+    _currentProject = widget.project;
     _exportApi = widget.exportApi ??
         DocxExportApiClient.fromEnvironment(
           tokenProvider: () =>
               widget.repository.getSetting('session_bearer_token'),
         );
     _fileSaver = widget.fileSaver ?? LocalDocxFileSaver();
-    final context = widget.project.projectContext;
-    _versions = widget.repository.listPaperVersions(widget.project.id);
+    final context = _currentProject.projectContext;
+    _versions = widget.repository.listPaperVersions(_currentProject.id);
     final creationMode = context['creation_mode'];
     _documentMode = creationMode == 'document' ||
         (context['description'] != null &&
@@ -261,6 +267,77 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
           .join('\n'),
     );
     _initialFingerprint = _fingerprint();
+    if (_attachedFigures.any((f) => f['bytes'] == null)) {
+      _hydrateProjectFigures();
+    }
+  }
+
+  Future<void> _hydrateProjectFigures() async {
+    try {
+      final hydrated = await widget.repository.listHydratedProjectFigures(_currentProject.id);
+      if (!mounted || hydrated.isEmpty) return;
+      final wasDirtyBeforeHydration = _isDirty;
+      var updated = false;
+      final byId = {for (final fig in hydrated) fig.id: fig};
+      for (var i = 0; i < _attachedFigures.length; i++) {
+        final item = _attachedFigures[i];
+        final figId = item['id'] as String?;
+        final stored = figId != null ? byId[figId] : null;
+        if (stored == null) continue;
+        final existingBytes = item['bytes'];
+        if ((existingBytes == null || (existingBytes is Uint8List && existingBytes.isEmpty)) &&
+            stored.cachedBytes != null &&
+            stored.cachedBytes!.isNotEmpty) {
+          item['bytes'] = stored.cachedBytes;
+          item['base64'] = ProjectFigure.formatDataUri(stored.mimeType, stored.cachedBytes!);
+          item['storage_key'] = stored.storageKey;
+          item['mime_type'] = stored.mimeType;
+          item['category'] = stored.category;
+          updated = true;
+        }
+      }
+      if (_attachedFigures.isEmpty) {
+        for (final stored in hydrated) {
+          _attachedFigures.add({
+            'id': stored.id,
+            'name': stored.filename,
+            'caption': stored.caption,
+            'description': stored.altText,
+            'mime_type': stored.mimeType,
+            'storage_key': stored.storageKey,
+            'category': stored.category,
+            if (stored.title != null) 'title': stored.title,
+            if (stored.cachedBytes != null && stored.cachedBytes!.isNotEmpty) ...{
+              'bytes': stored.cachedBytes,
+              'base64': ProjectFigure.formatDataUri(stored.mimeType, stored.cachedBytes!),
+            },
+          });
+          updated = true;
+        }
+      }
+      if (updated && mounted) {
+        setState(() {
+          if (!wasDirtyBeforeHydration) {
+            _initialFingerprint = _fingerprint();
+          }
+        });
+      }
+    } catch (e) {
+      debugPrint('Failed to hydrate figures for project ${_currentProject.id}: $e');
+    }
+  }
+
+  int _nextFigureNumber() {
+    var maxNum = 0;
+    for (final fig in _attachedFigures) {
+      final id = fig['id']?.toString() ?? '';
+      final match = RegExp(r'^fig_(\d+)$').firstMatch(id);
+      if (match != null) {
+        final numVal = int.tryParse(match.group(1)!) ?? 0;
+        if (numVal > maxNum) maxNum = numVal;
+      }
+    }
+    return maxNum >= _attachedFigures.length ? maxNum + 1 : _attachedFigures.length + 1;
   }
 
   static String _initialValue(
@@ -428,11 +505,12 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
         'authors': _authors.map((a) => a.toJson()).toList(),
       if (_affiliations.isNotEmpty)
         'affiliations': _affiliations.map((a) => a.toJson()).toList(),
-      if (_attachedFigures.isNotEmpty)
-        'figures': _attachedFigures.map((fig) {
-          final pf = ProjectFigure.fromMap(fig, projectId: widget.project.id);
-          return pf.toMetadataMap();
-        }).toList(),
+      'figures': _attachedFigures.isEmpty
+          ? const <Map<String, Object?>>[]
+          : _attachedFigures.map((fig) {
+              final pf = ProjectFigure.fromMap(fig, projectId: _currentProject.id);
+              return pf.toMetadataMap();
+            }).toList(),
     };
   }
 
@@ -958,8 +1036,11 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
       ),
     );
     if (mounted) {
+      final refreshed = await widget.repository.getProject(_currentProject.id);
+      if (!mounted) return;
       setState(() {
-        _versions = widget.repository.listPaperVersions(widget.project.id);
+        if (refreshed != null) _currentProject = refreshed;
+        _versions = widget.repository.listPaperVersions(_currentProject.id);
       });
     }
   }
@@ -1124,7 +1205,7 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
       future: _versions,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting &&
-            widget.project.currentPaperVersionId != null) {
+            _currentProject.currentPaperVersionId != null) {
           return Card(
             key: const ValueKey('card-document-mode-export-versions'),
             elevation: 2,
@@ -1218,9 +1299,9 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                 ] else ...[
                   Builder(
                     builder: (context) {
-                      final latest = (widget.project.currentPaperVersionId != null
+                      final latest = (_currentProject.currentPaperVersionId != null
                               ? versions
-                                  .where((v) => v.id == widget.project.currentPaperVersionId)
+                                  .where((v) => v.id == _currentProject.currentPaperVersionId)
                                   .firstOrNull
                               : null) ??
                           versions.last;
@@ -1401,15 +1482,20 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                                           ),
                                         );
                                         if (confirmed == true && mounted) {
-                                          await widget.repository.restorePaperVersion(
-                                            projectId: widget.project.id,
+                                          final restored = await widget.repository.restorePaperVersion(
+                                            projectId: _currentProject.id,
                                             targetVersionId: v.id,
                                           );
+                                          final refreshed = await widget.repository.getProject(_currentProject.id);
                                           if (mounted) {
                                             setState(() {
-                                              _versions = widget.repository.listPaperVersions(widget.project.id);
+                                              if (refreshed != null) {
+                                                _currentProject = refreshed;
+                                              }
+                                              _persistedVersionForResult = restored;
+                                              _versions = widget.repository.listPaperVersions(_currentProject.id);
                                             });
-                                            _showMessage('Restored version ${v.versionNumber} as new snapshot.');
+                                            _showMessage('Restored version ${v.versionNumber} as Version ${restored.versionNumber}.');
                                           }
                                         }
                                       },
@@ -1694,14 +1780,15 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
     }
     setState(() => _saving = true);
     try {
-      await widget.repository.updateProjectInputs(
-        projectId: widget.project.id,
+      final updated = await widget.repository.updateProjectInputs(
+        projectId: _currentProject.id,
         title: _controllers['title']!.text,
         projectContext: _buildContext(),
         sourceDraft: _controllers['source_draft']!.text,
       );
       if (!mounted) return false;
       setState(() {
+        _currentProject = updated;
         _saving = false;
         _initialFingerprint = _fingerprint();
       });
@@ -1724,6 +1811,7 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
     setState(() {
       _generationPhase = GenerationPhase.validating;
       _generationFailure = null;
+      _analysisWarningMessage = null;
     });
     final validationError = _validateContext();
     if (validationError != null) {
@@ -1811,9 +1899,37 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
           );
           return;
         }
-      } catch (e) {
-        debugPrint('analyzeResearch failed: $e');
+      } on GenerationApiFailure catch (failure) {
+        debugPrint('analyzeResearch failed: $failure');
+        if (!mounted) return;
         _isAnalyzing = false;
+        final isBlockingFailure = const {
+          GenerationFailureCode.unauthenticated,
+          GenerationFailureCode.forbidden,
+          GenerationFailureCode.rateLimited,
+          GenerationFailureCode.validationError,
+          GenerationFailureCode.inputTooLarge,
+        }.contains(failure.code);
+        if (isBlockingFailure) {
+          setState(() {
+            _generationFailure = failure;
+            _generationPhase = GenerationPhase.recoverableFailure;
+          });
+          _showMessage(failure.supportDetail, isError: true);
+          return;
+        }
+        setState(() {
+          _analysisWarningMessage =
+              'Pre-analysis skipped (${failure.userMessage}${failure.requestId != null ? ' Request ID: ${failure.requestId}' : ''}).';
+        });
+      } catch (e) {
+        debugPrint('analyzeResearch unexpected error: $e');
+        if (!mounted) return;
+        _isAnalyzing = false;
+        setState(() {
+          _analysisWarningMessage =
+              'Pre-analysis could not complete; proceeding directly to manuscript generation.';
+        });
       }
     }
 
@@ -1862,32 +1978,45 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
       return;
     }
 
-    setState(() => _generationPhase = GenerationPhase.generating);
+    final requestEpoch = ++_generationEpoch;
+    setState(() {
+      _generationPhase = GenerationPhase.generating;
+      _persistedVersionForResult = null;
+      _manuscriptSaveFailed = false;
+    });
     try {
       final result = await widget.generationApi.generate(request);
-      if (!mounted) return;
+      if (!mounted || requestEpoch != _generationEpoch) return;
       setState(() {
         _generationResult = result;
         _generationFailure = null;
         _generationPhase = GenerationPhase.success;
       });
+      final savedVersion = await _persistGeneratedPaper(result, showFailureBanner: true);
+      if (!mounted || requestEpoch != _generationEpoch) return;
+      setState(() {
+        _persistedVersionForResult = savedVersion;
+        _manuscriptSaveFailed = savedVersion == null;
+      });
       await _showGeneratedPreview();
     } on GenerationApiFailure catch (failure) {
       debugPrint('GenerationApiFailure: $failure (${failure.userMessage})');
-      if (!mounted) return;
+      if (!mounted || requestEpoch != _generationEpoch) return;
       setState(() {
         _generationFailure = failure;
         _generationResult = null;
+        _persistedVersionForResult = null;
         _generationPhase = GenerationPhase.recoverableFailure;
       });
     } on Object catch (e, st) {
       debugPrint('Unexpected generation failure: $e\n$st');
-      if (!mounted) return;
+      if (!mounted || requestEpoch != _generationEpoch) return;
       setState(() {
         _generationFailure = const GenerationApiFailure(
           code: GenerationFailureCode.unknown,
         );
         _generationResult = null;
+        _persistedVersionForResult = null;
         _generationPhase = GenerationPhase.recoverableFailure;
       });
     }
@@ -1954,7 +2083,17 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                   Text('Request ID: ${result.requestId}', style: Theme.of(context).textTheme.bodySmall),
                 ],
                 const SizedBox(height: 12),
-                Text('The saved paper will change only if you choose “Save generated paper”.', style: Theme.of(context).textTheme.bodySmall),
+                Text(
+                  _persistedVersionForResult != null
+                      ? 'Saved automatically as Version ${_persistedVersionForResult!.versionNumber} on this device.'
+                      : 'Local database save failed. Choose “Retry Save” to store this paper on device.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: _persistedVersionForResult != null
+                        ? Colors.green.shade800
+                        : Theme.of(context).colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
           ),
@@ -1966,7 +2105,7 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, _GenerationReviewAction.savePaper),
-            child: const Text('Save generated paper'),
+            child: Text(_persistedVersionForResult != null ? 'Save generated paper' : 'Retry Save'),
           ),
         ],
       ),
@@ -1975,7 +2114,6 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
     if (action == _GenerationReviewAction.keepEditing) {
       setState(() {
         _generationPhase = GenerationPhase.ready;
-        _generationResult = null;
       });
     } else if (action == _GenerationReviewAction.savePaper) {
       await _acceptGeneratedPaper(result);
@@ -2074,23 +2212,28 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
         final pCount = paragraphs.length;
         final stride = (pCount / (figsToInject.length + 1)).clamp(1, 10).toInt();
 
+        var injectedIdx = 0;
         for (var pIdx = 0; pIdx < pCount; pIdx++) {
           buf.writeln(paragraphs[pIdx]);
           buf.writeln();
 
-          // Check if a figure should be inserted after this paragraph
-          final figIdx = pIdx ~/ stride;
-          if (figIdx < figsToInject.length && (pIdx % stride == 0 || pIdx == pCount - 1)) {
-            final fig = figsToInject[figIdx];
-            final caption = fig['caption'] as String? ?? 'Figure';
-            final b64 = fig['base64'] as String? ?? fig['data_uri'] as String? ?? '';
-            final figId = fig['id'] as String? ?? 'fig_${figIdx + 1}';
-            final src = b64.isNotEmpty ? b64 : figId;
+          final shouldInjectHere =
+              injectedIdx < figsToInject.length &&
+              ((pIdx + 1) % stride == 0 || pIdx == pCount - 1);
+          if (shouldInjectHere) {
+            final injectCount = pIdx == pCount - 1 ? figsToInject.length : injectedIdx + 1;
+            while (injectedIdx < injectCount) {
+              final fig = figsToInject[injectedIdx];
+              final caption = fig['caption'] as String? ?? 'Figure';
+              final b64 = fig['base64'] as String? ?? fig['data_uri'] as String? ?? '';
+              final figId = fig['id'] as String? ?? 'fig_${injectedIdx + 1}';
+              final src = b64.isNotEmpty ? b64 : figId;
 
-            // In-text reference
-            buf.writeln('As illustrated in the following presentation, the structural characteristics are detailed below.\n');
-            buf.writeln('![$caption]($src)\n');
-            buf.writeln('The contextual components formalize operational interactions, providing structural grounding for subsequent technical evaluation.\n');
+              buf.writeln('As illustrated in the following presentation, the structural characteristics are detailed below.\n');
+              buf.writeln('![$caption]($src)\n');
+              buf.writeln('The contextual components formalize operational interactions, providing structural grounding for subsequent technical evaluation.\n');
+              injectedIdx++;
+            }
           }
         }
 
@@ -2121,23 +2264,34 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
     return copy;
   }
 
-  Future<void> _acceptGeneratedPaper(GenerationResult result) async {
-    if (!await _save(showMessage: false) || !mounted) return;
+  Future<PaperVersion?> _persistGeneratedPaper(
+    GenerationResult result, {
+    bool showFailureBanner = false,
+  }) async {
     try {
+      if (_isDirty && _validateContext() == null) {
+        await _save(showMessage: false);
+      }
       final enrichedPaper = _embedFiguresInPaper(
         result.response.paper.toJson(),
         _attachedFigures,
       );
       enrichedPaper['page_layout'] = _pageLayout;
       enrichedPaper['document_template'] = _documentTemplate;
-      if (_authors.isNotEmpty && (enrichedPaper['authors'] == null || (enrichedPaper['authors'] as List).isEmpty)) {
+      if (_includeReviewNotesAppendix) {
+        enrichedPaper['include_review_notes_appendix'] = true;
+      }
+      if (_authors.isNotEmpty &&
+          (enrichedPaper['authors'] == null || (enrichedPaper['authors'] as List).isEmpty)) {
         enrichedPaper['authors'] = _authors.map((a) => a.toJson()).toList();
       }
-      if (_affiliations.isNotEmpty && (enrichedPaper['affiliations'] == null || (enrichedPaper['affiliations'] as List).isEmpty)) {
+      if (_affiliations.isNotEmpty &&
+          (enrichedPaper['affiliations'] == null ||
+              (enrichedPaper['affiliations'] as List).isEmpty)) {
         enrichedPaper['affiliations'] = _affiliations.map((a) => a.toJson()).toList();
       }
-      await widget.repository.savePaperVersion(
-        projectId: widget.project.id,
+      final savedVersion = await widget.repository.savePaperVersion(
+        projectId: _currentProject.id,
         schemaVersion: result.response.paper.schemaVersion,
         paper: enrichedPaper,
         origin: PaperVersionOrigin.generation,
@@ -2160,20 +2314,68 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
             'evidence_restrictions': result.response.meta.evidenceRestrictions,
         },
       );
+      final refreshed = await widget.repository.getProject(_currentProject.id);
+      if (mounted) {
+        setState(() {
+          if (refreshed != null) _currentProject = refreshed;
+          _versions = widget.repository.listPaperVersions(_currentProject.id);
+          _persistedVersionForResult = savedVersion;
+          _manuscriptSaveFailed = false;
+        });
+      }
+      return savedVersion;
+    } on Object catch (e, st) {
+      debugPrint('Failed to persist generated manuscript: $e\n$st');
+      if (mounted) {
+        setState(() {
+          _persistedVersionForResult = null;
+          _manuscriptSaveFailed = true;
+        });
+        if (showFailureBanner) {
+          _showMessage(
+            'Save failed: generated paper kept in memory. Tap Retry Save to store it.',
+            isError: true,
+          );
+        }
+      }
+      return null;
+    }
+  }
+
+  Future<void> _acceptGeneratedPaper(GenerationResult result) async {
+    final existing = _persistedVersionForResult;
+    if (existing != null &&
+        existing.metadata?['generation_id'] == result.response.generationId) {
       if (!mounted) return;
       setState(() {
-        _versions = widget.repository.listPaperVersions(widget.project.id);
+        _versions = widget.repository.listPaperVersions(_currentProject.id);
         _generationPhase = GenerationPhase.ready;
         _generationResult = null;
+        _manuscriptSaveFailed = false;
       });
       _showMessage('Generated paper saved as a new version on this device.');
-    } on Object {
-      if (mounted) {
-        _showMessage(
-          'The generated paper was not saved. Your previous saved paper remains current.',
-          isError: true,
-        );
-      }
+      return;
+    }
+
+    final savedVersion = await _persistGeneratedPaper(result, showFailureBanner: false);
+    if (!mounted) return;
+    if (savedVersion != null) {
+      setState(() {
+        _versions = widget.repository.listPaperVersions(_currentProject.id);
+        _generationPhase = GenerationPhase.ready;
+        _generationResult = null;
+        _manuscriptSaveFailed = false;
+      });
+      _showMessage('Generated paper saved as a new version on this device.');
+    } else {
+      setState(() {
+        _generationPhase = GenerationPhase.ready;
+        _manuscriptSaveFailed = true;
+      });
+      _showMessage(
+        'Save failed. Generated paper retained in memory; your previous saved paper remains current.',
+        isError: true,
+      );
     }
   }
 
@@ -2307,7 +2509,7 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
             _ => 'image/png',
           };
           final b64 = 'data:$mediaType;base64,${base64Encode(picked.bytes)}';
-          final figNumber = _attachedFigures.length + 1;
+          final figNumber = _nextFigureNumber();
           final cleanName = picked.name
               .replaceAll(RegExp(r'\.[a-zA-Z0-9]+$'), '')
               .replaceAll(RegExp(r'[-_]'), ' ')
@@ -2390,7 +2592,7 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
             _ => 'image/png',
           };
           final b64 = 'data:$mediaType;base64,${base64Encode(bytes)}';
-          final figNumber = _attachedFigures.length + 1;
+          final figNumber = _nextFigureNumber();
           final cleanName = file.name
               .replaceAll(RegExp(r'\.[a-zA-Z0-9]+$'), '')
               .replaceAll(RegExp(r'[-_]'), ' ')
@@ -2873,6 +3075,49 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                 ),
               ),
             ),
+            if (_manuscriptSaveFailed && _generationResult != null) ...[
+              const SizedBox(width: 6),
+              InkWell(
+                key: const ValueKey('manuscript-save-status-badge'),
+                onTap: () => _acceptGeneratedPaper(_generationResult!),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.red.shade50,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    'Paper Save Failed · Retry',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.red.shade800,
+                    ),
+                  ),
+                ),
+              ),
+            ] else if (_persistedVersionForResult != null ||
+                _currentProject.currentPaperVersionId != null) ...[
+              const SizedBox(width: 6),
+              Container(
+                key: const ValueKey('manuscript-save-status-badge'),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.teal.shade50,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  _persistedVersionForResult != null
+                      ? 'Paper v${_persistedVersionForResult!.versionNumber} Saved'
+                      : 'Paper Saved',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.teal.shade800,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
         actions: [
@@ -3227,7 +3472,7 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (version.id == widget.project.currentPaperVersionId)
+                            if (version.id == _currentProject.currentPaperVersionId)
                               const Padding(
                                 padding: EdgeInsets.only(right: 8),
                                 child: Icon(Icons.check_circle_outline, color: Colors.green),
@@ -3237,7 +3482,7 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                         ),
                         onTap: () async {
                           final latestProject =
-                              await widget.repository.getProject(widget.project.id) ?? widget.project;
+                              await widget.repository.getProject(_currentProject.id) ?? _currentProject;
                           if (!mounted) return;
                           await Navigator.of(context).push<void>(
                             MaterialPageRoute<void>(
@@ -3252,8 +3497,11 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                             ),
                           );
                           if (mounted) {
+                            final updatedProj = await widget.repository.getProject(_currentProject.id);
+                            if (!mounted) return;
                             setState(() {
-                              _versions = widget.repository.listPaperVersions(widget.project.id);
+                              if (updatedProj != null) _currentProject = updatedProj;
+                              _versions = widget.repository.listPaperVersions(_currentProject.id);
                             });
                           }
                         },
@@ -3288,6 +3536,18 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                         textAlign: TextAlign.center,
                       ),
                     ],
+                  ),
+                ),
+              if (_analysisWarningMessage != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    _analysisWarningMessage!,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.amber.shade900,
+                    ),
+                    textAlign: TextAlign.center,
                   ),
                 ),
               if (_generationPhase == GenerationPhase.recoverableFailure &&
@@ -3529,7 +3789,7 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
           _ => 'image/png',
         };
         final b64 = 'data:$mediaType;base64,${base64Encode(bytes)}';
-        final figNumber = _attachedFigures.length + 1;
+        final figNumber = _nextFigureNumber();
         final cleanName = file.name
             .replaceAll(RegExp(r'\.[a-zA-Z0-9]+$'), '')
             .replaceAll(RegExp(r'[-_]'), ' ')

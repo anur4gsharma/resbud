@@ -172,20 +172,28 @@ def extract_bibliographic_references(text: str) -> list[ReferenceInput]:
         year = int(year_m.group(1)) if year_m else None
 
         title_m = re.search(r"[“\"]([^”\"]+)[”\"]", clean)
-        title = title_m.group(1).strip().rstrip(".,;") if title_m else None
+        title = title_m.group(1).strip().rstrip(".,;")[:500] if title_m else None
+        if title == "":
+            title = None
 
         authors = None
         venue = None
         if title_m:
             author_str = clean[: title_m.start()].strip().rstrip(",").strip()
             if author_str:
-                authors = [
-                    a.strip() for a in re.split(r"\s*(?:,|&|\band\b)\s*", author_str) if a.strip()
-                ]
+                parsed_authors = [
+                    a.strip()[:300]
+                    for a in re.split(r"\s*(?:,|&|\band\b)\s*", author_str)
+                    if a.strip()
+                ][:20]
+                authors = parsed_authors or None
             venue_str = clean[title_m.end() :].strip().lstrip(",").strip()
             venue_str = re.sub(r"(?:DOI:?\s*|https?://)\S+", "", venue_str).strip().rstrip(",. ")
             if venue_str:
-                venue = venue_str
+                venue = venue_str[:500]
+
+        safe_doi = doi[:200] if doi else None
+        safe_url = url[:500] if url else None
 
         refs.append(
             ReferenceInput(
@@ -196,10 +204,10 @@ def extract_bibliographic_references(text: str) -> list[ReferenceInput]:
                 authors=authors,
                 year=year,
                 venue=venue,
-                doi=doi,
-                url=url,
+                doi=safe_doi,
+                url=safe_url,
                 provenance="extracted",
-                verification_status="verified" if doi else "unverified",
+                verification_status="verified" if safe_doi else "unverified",
             )
         )
     return refs
@@ -237,15 +245,15 @@ def assess_research_quality(request: ResearchAnalysisRequest) -> ResearchAnalysi
     # Infer research question
     rq_match = re.search(r"(?:research\s+question|problem|objective)[:\s]+([^\n.]+)", text, re.I)
     if rq_match:
-        research_question = rq_match.group(1).strip() + "?"
+        research_question = (rq_match.group(1).strip()[:3995] + "?")
     else:
         research_question = (
-            f"How can {title.lower()} be systematically formalized and empirically validated?"
+            f"How can {title.lower()[:3900]} be systematically formalized and empirically validated?"
         )
 
     # Infer objectives
     objectives = [
-        f"Formulate a rigorous academic framework for {title.lower()}.",
+        f"Formulate a rigorous academic framework for {title.lower()[:900]}.",
         "Evaluate empirical performance and benchmark key architectural trade-offs.",
         "Characterize operational constraints, computational complexity, and future directions.",
     ]

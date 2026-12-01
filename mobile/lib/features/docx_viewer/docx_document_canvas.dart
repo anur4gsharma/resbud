@@ -1596,16 +1596,32 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
     final caption = match.group(1) ?? 'Figure';
     final src = match.group(2) ?? '';
 
+    var resolvedSrc = src;
+    if (!resolvedSrc.startsWith('http://') &&
+        !resolvedSrc.startsWith('https://') &&
+        !resolvedSrc.contains('base64,') &&
+        widget.paper.figures != null) {
+      for (final fig in widget.paper.figures!) {
+        final dataUri = fig.dataUri;
+        if (dataUri != null &&
+            dataUri.contains('base64,') &&
+            (fig.id == resolvedSrc || 'fig_${fig.figureOrder}' == resolvedSrc)) {
+          resolvedSrc = dataUri;
+          break;
+        }
+      }
+    }
+
     Widget imageWidget;
-    if (src.startsWith('http://') || src.startsWith('https://')) {
+    if (resolvedSrc.startsWith('http://') || resolvedSrc.startsWith('https://')) {
       imageWidget = Image.network(
-        src,
+        resolvedSrc,
         fit: BoxFit.contain,
         errorBuilder: (_, __, ___) => _buildPlaceholderFigure(caption, zoom),
       );
-    } else if (src.contains('base64,')) {
+    } else if (resolvedSrc.contains('base64,')) {
       try {
-        final b64 = src.split('base64,').last.replaceAll(RegExp(r'\s+'), '');
+        final b64 = resolvedSrc.split('base64,').last.split('#').first.replaceAll(RegExp(r'\s+'), '');
         final bytes = base64Decode(b64);
         imageWidget = Image.memory(
           bytes,
@@ -1615,9 +1631,9 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
       } catch (_) {
         imageWidget = _buildPlaceholderFigure(caption, zoom);
       }
-    } else if (src.length > 80 && !src.contains(' ') && !src.contains('/')) {
+    } else if (resolvedSrc.length > 80 && !resolvedSrc.contains(' ') && !resolvedSrc.contains('/')) {
       try {
-        final bytes = base64Decode(src.replaceAll(RegExp(r'\s+'), ''));
+        final bytes = base64Decode(resolvedSrc.replaceAll(RegExp(r'\s+'), ''));
         imageWidget = Image.memory(
           bytes,
           fit: BoxFit.contain,

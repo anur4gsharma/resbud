@@ -78,10 +78,17 @@ void main() {
       expect(dbRow.containsKey('storage_key'), true);
       expect(dbRow.containsKey('created_at'), true);
 
-      // Invariant: Non-schema columns MUST NOT be in dbRow
-      expect(dbRow.containsKey('category'), false);
-      expect(dbRow.containsKey('title'), false);
-      expect(dbRow.containsKey('target_anchor'), false);
+      // Schema v4 columns MUST be present in dbRow
+      expect(dbRow.containsKey('category'), true);
+      expect(dbRow.containsKey('title'), true);
+      expect(dbRow.containsKey('target_anchor'), true);
+      expect(dbRow.containsKey('placement_rationale'), true);
+      expect(dbRow.containsKey('preferred_placement'), true);
+      expect(dbRow.containsKey('referenced_in_text'), true);
+      expect(dbRow.containsKey('placement_status'), true);
+      // Invariant: Non-schema transient fields MUST NOT be in dbRow
+      expect(dbRow.containsKey('data_uri'), false);
+      expect(dbRow.containsKey('cached_bytes'), false);
     });
 
     test('StructuredFigurePayload deserializes and serializes cleanly', () {

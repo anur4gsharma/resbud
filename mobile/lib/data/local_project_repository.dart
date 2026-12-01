@@ -8,7 +8,7 @@ import 'package:sqflite/sqflite.dart';
 import 'project_figure.dart';
 import 'project_image_storage.dart';
 
-const currentDatabaseSchemaVersion = 3;
+const currentDatabaseSchemaVersion = 4;
 const _databaseFileName = 'resbud_projects.sqlite';
 
 enum PaperVersionOrigin { generation, sectionAcceptance, manualEdit, import }
@@ -223,7 +223,9 @@ class SavedManuscript {
 
     final missingSecs = metadataRaw?['missing_sections'];
     final hasMissingSections = missingSecs is List && missingSecs.isNotEmpty;
-    final isPartial = metadataRaw?['completion_status'] == 'partial' ||
+    final completionStatus = metadataRaw?['completion_status'] as String?;
+    final isPartial = completionStatus == 'partial' ||
+        completionStatus == 'partially_complete' ||
         hasMissingSections ||
         (sectionsList == null || sectionsList.isEmpty);
 
@@ -428,6 +430,24 @@ class LocalProjectRepository {
       );
       if (changed != 1) throw StateError('Project not found');
 
+      if (projectContext.containsKey('figures')) {
+        if (figuresToPersist.isEmpty) {
+          await transaction.delete(
+            'project_figures',
+            where: 'project_id = ?',
+            whereArgs: [projectId],
+          );
+        } else {
+          final keepIds = figuresToPersist.map((f) => f.id).toList(growable: false);
+          final placeholders = List.filled(keepIds.length, '?').join(', ');
+          await transaction.delete(
+            'project_figures',
+            where: 'project_id = ? AND id NOT IN ($placeholders)',
+            whereArgs: [projectId, ...keepIds],
+          );
+        }
+      }
+
       for (final fig in figuresToPersist) {
         await transaction.insert(
           'project_figures',
@@ -465,6 +485,23 @@ class LocalProjectRepository {
       orderBy: 'figure_number ASC, id ASC',
     );
     return rows.map(ProjectFigure.fromDatabaseRow).toList(growable: false);
+  }
+
+  /// Returns all figures for [projectId] with binary bytes hydrated from
+  /// [imageStorage] so figures survive close/restart cycles cleanly.
+  Future<List<ProjectFigure>> listHydratedProjectFigures(String projectId) async {
+    final figures = await listProjectFigures(projectId);
+    final hydrated = <ProjectFigure>[];
+    for (final fig in figures) {
+      Uint8List? bytes = fig.cachedBytes;
+      if ((bytes == null || bytes.isEmpty) && fig.storageKey.isNotEmpty) {
+        bytes = await getFigureBytes(fig.storageKey);
+      }
+      hydrated.add(
+        bytes != null && bytes.isNotEmpty ? fig.copyWith(cachedBytes: bytes) : fig,
+      );
+    }
+    return hydrated;
   }
 
   Future<Uint8List?> getFigureBytes(String storageKey) async {
@@ -587,6 +624,16 @@ class LocalProjectRepository {
       orderBy: 'version_number ASC',
     );
     return rows.map(PaperVersion.fromRow).toList(growable: false);
+  }
+
+  Future<PaperVersion?> getPaperVersion(String versionId) async {
+    final rows = await _database.query(
+      'paper_versions',
+      where: 'id = ?',
+      whereArgs: [versionId],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : PaperVersion.fromRow(rows.single);
   }
 
   Future<PaperVersion?> getCurrentPaperVersion(String projectId) async {
@@ -1019,6 +1066,13 @@ class LocalProjectRepository {
         alt_text TEXT NOT NULL DEFAULT '',
         placement TEXT NOT NULL DEFAULT 'column_width',
         section_id TEXT,
+        category TEXT NOT NULL DEFAULT 'other',
+        title TEXT,
+        target_anchor TEXT,
+        placement_rationale TEXT,
+        preferred_placement TEXT NOT NULL DEFAULT 'after_paragraph',
+        referenced_in_text INTEGER NOT NULL DEFAULT 0,
+        placement_status TEXT NOT NULL DEFAULT 'unplaced',
         storage_key TEXT NOT NULL,
         created_at TEXT NOT NULL,
         PRIMARY KEY (project_id, id),
@@ -1086,6 +1140,31 @@ class LocalProjectRepository {
       ''');
       await db.update('database_meta', {'schema_version': 3}, where: 'id = 1');
       version = 3;
+    }
+    if (version == 3) {
+      final info = await db.rawQuery("PRAGMA table_info('project_figures')");
+      final existingCols = info
+          .map((row) => row['name'] as String?)
+          .whereType<String>()
+          .toSet();
+      const missingCols = <String, String>{
+        'category': "TEXT NOT NULL DEFAULT 'other'",
+        'title': 'TEXT',
+        'target_anchor': 'TEXT',
+        'placement_rationale': 'TEXT',
+        'preferred_placement': "TEXT NOT NULL DEFAULT 'after_paragraph'",
+        'referenced_in_text': 'INTEGER NOT NULL DEFAULT 0',
+        'placement_status': "TEXT NOT NULL DEFAULT 'unplaced'",
+      };
+      for (final entry in missingCols.entries) {
+        if (!existingCols.contains(entry.key)) {
+          await db.execute(
+            'ALTER TABLE project_figures ADD COLUMN ${entry.key} ${entry.value}',
+          );
+        }
+      }
+      await db.update('database_meta', {'schema_version': 4}, where: 'id = 1');
+      version = 4;
     }
     if (version != newVersion)
       throw StateError('No migration found for local database version');

@@ -27,4 +27,4 @@ services:
       - key: RESBUD_CORS_ALLOWED_ORIGINS
         value: "[]"
       - key: RESBUD_MAX_REQUEST_BODY_BYTES
-        value: "4194304"
+        value: "10485760"

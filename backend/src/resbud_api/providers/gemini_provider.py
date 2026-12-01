@@ -109,7 +109,20 @@ def clean_schema_for_gemini(raw_schema: dict[str, Any]) -> dict[str, Any]:
                     return resolve(defs[ref_key], parent_key)
             res: dict[str, Any] = {}
             for k, v in node.items():
-                if k in {"$defs", "pattern", "additionalProperties", "const"}:
+                if k in {
+                    "$defs",
+                    "pattern",
+                    "additionalProperties",
+                    "const",
+                    "default",
+                    "minLength",
+                    "maxLength",
+                    "minItems",
+                    "maxItems",
+                    "format",
+                    "exclusiveMinimum",
+                    "exclusiveMaximum",
+                }:
                     continue
                 if k == "title" and parent_key != "properties":
                     continue

@@ -224,11 +224,17 @@ def distribute_and_reindex_figures(paper: PaperDraft) -> PaperDraft:
                     }
                 )
             )
+            raw_warn_msg = (
+                f"Figure '{fig.filename}' ({fig.id}) was retained in figure assets "
+                f"with status 'unplaced': {rationale}"
+            )
+            if len(raw_warn_msg) > 1000:
+                raw_warn_msg = raw_warn_msg[:997].rstrip() + "..."
             unplaced_warnings.append(
                 ReviewWarning(
                     code="GENERAL_REVIEW",
                     severity="info",
-                    message=f"Figure '{fig.filename}' ({fig.id}) was retained in figure assets with status 'unplaced': {rationale}",
+                    message=raw_warn_msg,
                     section_id=fig.related_section,
                 )
             )

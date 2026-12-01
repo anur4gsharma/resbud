@@ -102,7 +102,11 @@ def plan_figure_placements(
         figs_in_sec = section_buckets.get(s_id, [])
         for idx, fig in enumerate(figs_in_sec):
             clean_caption = clean_ieee_caption_text(fig.caption)
-            ieee_caption = f"Fig. {current_order}. {clean_caption}"
+            prefix = f"Fig. {current_order}. "
+            max_body_len = max(1, 1000 - len(prefix))
+            if len(clean_caption) > max_body_len:
+                clean_caption = clean_caption[: max(1, max_body_len - 3)].rstrip() + "..."
+            ieee_caption = f"{prefix}{clean_caption}"[:1000]
 
             # Target anchor formulation
             if not fig.target_anchor:
