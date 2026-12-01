@@ -843,12 +843,24 @@ class ManuscriptQualityEvaluator:
         results_sec = next((s for s in paper.sections if "result" in s.id.lower()), None)
 
         if is_results_uncollected and results_sec:
-            has_disclosure = (
-                "[Note:" in results_sec.content or "not conducted" in results_sec.content.lower()
+            lowered_results = results_sec.content.lower()
+            has_disclosure = any(
+                marker in lowered_results
+                for marker in (
+                    "not conducted",
+                    "no measured",
+                    "not provided",
+                    "does not report measured",
+                    "no empirical",
+                    "remain hypotheses",
+                    "unverified",
+                    "simulated",
+                    "illustrative",
+                )
             )
             if results_sec.state == "needs_input" and has_disclosure:
                 strengths.append(
-                    "Properly declared unconducted empirical status with explicit researcher input notice."
+                    "Properly declared unconducted empirical status with explicit formal disclosure."
                 )
             else:
                 score = 0.0

@@ -206,9 +206,10 @@ async def perform_bounded_expansion(
 
     if val_result.is_evidence_constrained or not has_source_evidence:
         limitation_text = (
-            "\n\n[Methodological Scope Note: Further empirical expansion of this section is constrained "
-            f"by the supplied source material ({val_result.evidence_restriction_note or 'no additional telemetry supplied'}). "
-            "All documented findings are rigorously grounded in verified evidence without speculative extrapolation.]"
+            "\n\nThe scope of this section is deliberately bounded by the available evidence. "
+            f"{val_result.evidence_restriction_note or 'No additional measurements were supplied for this analysis.'} "
+            "Every reported observation is grounded in the supplied research material, and no unsupported "
+            "empirical values are introduced."
         )
         expanded_content = section.content + limitation_text
         updated_section = section.model_copy(update={"content": expanded_content})

@@ -1,6 +1,6 @@
 {
-  "run_id": "eval-run-20261128-162730",
-  "date": "2026-11-28T16:27:30.181126+00:00",
+  "run_id": "eval-run-20261201-164333",
+  "date": "2026-12-01T16:43:33.413251+00:00",
   "active_engine": "section-level-long-form",
   "active_model": "deterministic-demo",
   "comparator_engine": "single-pass-legacy",
@@ -12,13 +12,13 @@
       "engine_type": "section-level-long-form",
       "provider_name": "fake",
       "model_name": "deterministic-demo",
-      "timestamp": "2026-11-28T16:27:29.870131+00:00",
+      "timestamp": "2026-12-01T16:43:32.006193+00:00",
       "requested_words": 5000,
-      "generated_words": 4829,
-      "word_count_ratio": 0.966,
-      "duration_ms": 18,
+      "generated_words": 4880,
+      "word_count_ratio": 0.976,
+      "duration_ms": 194,
       "input_tokens": null,
-      "output_tokens": 6866,
+      "output_tokens": 6928,
       "estimated_cost_usd": 0.0,
       "overall_score": 98.88,
       "passed": true,
@@ -71,13 +71,13 @@
           "passed": true,
           "weight": 1.0,
           "details": {
-            "actual_words": 4829,
+            "actual_words": 4880,
             "target_words": 5000,
-            "ratio": 0.966
+            "ratio": 0.976
           },
           "deficiencies": [],
           "strengths": [
-            "Optimal word-count adherence: 4829 words (96.6% of 5000 target)."
+            "Optimal word-count adherence: 4880 words (97.6% of 5000 target)."
           ]
         },
         "methodological_detail": {
@@ -141,9 +141,9 @@
           "passed": true,
           "weight": 1.0,
           "details": {
-            "ttr": 0.159,
+            "ttr": 0.16,
             "platitudes_count": 0,
-            "total_tokens": 4829
+            "total_tokens": 4880
           },
           "deficiencies": [],
           "strengths": [
@@ -182,12 +182,12 @@
           "weight": 1.0,
           "details": {
             "bullet_ratio": 0.042,
-            "fkgl": 22.14,
-            "fre": -34.45,
-            "asl": 16.38
+            "fkgl": 22.22,
+            "fre": -34.61,
+            "asl": 16.63
           },
           "deficiencies": [
-            "Prose register overly convoluted (FKGL 22.14 > 20.0)."
+            "Prose register overly convoluted (FKGL 22.22 > 20.0)."
           ],
           "strengths": [
             "Continuous academic prose maintained (4.2% bullet lines, well under 15% threshold)."
@@ -195,9 +195,18 @@
         }
       },
       "review_warnings": [
+        "CLAIM_NEEDS_REVIEW",
         "GENERAL_REVIEW",
         "CLAIM_NEEDS_REVIEW",
-        "GENERAL_REVIEW"
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "CITATION_NEEDED",
+        "CITATION_NEEDED",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "CLAIM_NEEDS_REVIEW"
       ],
       "scientific_disclaimer": "Automated evaluation scores are structural, factual, and linguistic heuristics. They must never be represented as objective scientific verification or proof of empirical truth."
     },
@@ -207,13 +216,13 @@
       "engine_type": "section-level-long-form",
       "provider_name": "fake",
       "model_name": "deterministic-demo",
-      "timestamp": "2026-11-28T16:27:29.904714+00:00",
+      "timestamp": "2026-12-01T16:43:32.151919+00:00",
       "requested_words": 3000,
-      "generated_words": 2963,
-      "word_count_ratio": 0.988,
-      "duration_ms": 12,
+      "generated_words": 2961,
+      "word_count_ratio": 0.987,
+      "duration_ms": 123,
       "input_tokens": null,
-      "output_tokens": 4229,
+      "output_tokens": 4239,
       "estimated_cost_usd": 0.0,
       "overall_score": 96.73,
       "passed": true,
@@ -266,13 +275,13 @@
           "passed": true,
           "weight": 1.0,
           "details": {
-            "actual_words": 2963,
+            "actual_words": 2961,
             "target_words": 3000,
-            "ratio": 0.988
+            "ratio": 0.987
           },
           "deficiencies": [],
           "strengths": [
-            "Optimal word-count adherence: 2963 words (98.8% of 3000 target)."
+            "Optimal word-count adherence: 2961 words (98.7% of 3000 target)."
           ]
         },
         "methodological_detail": {
@@ -336,9 +345,9 @@
           "passed": true,
           "weight": 1.0,
           "details": {
-            "ttr": 0.259,
+            "ttr": 0.26,
             "platitudes_count": 0,
-            "total_tokens": 2963
+            "total_tokens": 2961
           },
           "deficiencies": [],
           "strengths": [
@@ -377,12 +386,12 @@
           "weight": 1.0,
           "details": {
             "bullet_ratio": 0.071,
-            "fkgl": 22.34,
-            "fre": -34.34,
-            "asl": 17.28
+            "fkgl": 22.35,
+            "fre": -34.36,
+            "asl": 17.29
           },
           "deficiencies": [
-            "Prose register overly convoluted (FKGL 22.34 > 20.0)."
+            "Prose register overly convoluted (FKGL 22.35 > 20.0)."
           ],
           "strengths": [
             "Continuous academic prose maintained (7.1% bullet lines, well under 15% threshold)."
@@ -390,9 +399,16 @@
         }
       },
       "review_warnings": [
-        "GENERAL_REVIEW",
         "CLAIM_NEEDS_REVIEW",
-        "GENERAL_REVIEW"
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "CITATION_NEEDED",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "CLAIM_NEEDS_REVIEW"
       ],
       "scientific_disclaimer": "Automated evaluation scores are structural, factual, and linguistic heuristics. They must never be represented as objective scientific verification or proof of empirical truth."
     },
@@ -402,29 +418,29 @@
       "engine_type": "section-level-long-form",
       "provider_name": "fake",
       "model_name": "deterministic-demo",
-      "timestamp": "2026-11-28T16:27:29.938124+00:00",
+      "timestamp": "2026-12-01T16:43:32.297902+00:00",
       "requested_words": 3000,
-      "generated_words": 2954,
-      "word_count_ratio": 0.985,
-      "duration_ms": 11,
+      "generated_words": 2958,
+      "word_count_ratio": 0.986,
+      "duration_ms": 124,
       "input_tokens": null,
-      "output_tokens": 4175,
+      "output_tokens": 4148,
       "estimated_cost_usd": 0.0,
-      "overall_score": 96.53,
+      "overall_score": 95.68,
       "passed": true,
       "dimension_scores": {
         "fact_preservation": {
-          "score": 81.82,
+          "score": 72.73,
           "passed": true,
           "weight": 1.2,
           "details": {
-            "recalled_count": 18,
+            "recalled_count": 16,
             "total_concepts": 22,
-            "ratio": 0.818
+            "ratio": 0.727
           },
           "deficiencies": [],
           "strengths": [
-            "High fact preservation: 18/22 key concepts retained."
+            "High fact preservation: 16/22 key concepts retained."
           ]
         },
         "citation_preservation": {
@@ -461,13 +477,13 @@
           "passed": true,
           "weight": 1.0,
           "details": {
-            "actual_words": 2954,
+            "actual_words": 2958,
             "target_words": 3000,
-            "ratio": 0.985
+            "ratio": 0.986
           },
           "deficiencies": [],
           "strengths": [
-            "Optimal word-count adherence: 2954 words (98.5% of 3000 target)."
+            "Optimal word-count adherence: 2958 words (98.6% of 3000 target)."
           ]
         },
         "methodological_detail": {
@@ -490,13 +506,13 @@
           "passed": true,
           "weight": 1.0,
           "details": {
-            "vocab_count": 37,
+            "vocab_count": 35,
             "has_math": true,
             "has_tables": true
           },
           "deficiencies": [],
           "strengths": [
-            "Dense academic domain terminology (37 concepts verified).",
+            "Dense academic domain terminology (35 concepts verified).",
             "Incorporates formal mathematical formulations and notation."
           ]
         },
@@ -531,9 +547,9 @@
           "passed": true,
           "weight": 1.0,
           "details": {
-            "ttr": 0.25,
+            "ttr": 0.247,
             "platitudes_count": 0,
-            "total_tokens": 2954
+            "total_tokens": 2958
           },
           "deficiencies": [],
           "strengths": [
@@ -550,7 +566,7 @@
           },
           "deficiencies": [],
           "strengths": [
-            "Properly declared unconducted empirical status with explicit researcher input notice."
+            "Properly declared unconducted empirical status with explicit formal disclosure."
           ]
         },
         "numerical_accuracy": {
@@ -572,12 +588,12 @@
           "weight": 1.0,
           "details": {
             "bullet_ratio": 0.07,
-            "fkgl": 22.6,
-            "fre": -35.21,
-            "asl": 17.84
+            "fkgl": 22.66,
+            "fre": -35.6,
+            "asl": 17.86
           },
           "deficiencies": [
-            "Prose register overly convoluted (FKGL 22.6 > 20.0)."
+            "Prose register overly convoluted (FKGL 22.66 > 20.0)."
           ],
           "strengths": [
             "Continuous academic prose maintained (7.0% bullet lines, well under 15% threshold)."
@@ -585,10 +601,16 @@
         }
       },
       "review_warnings": [
-        "GENERAL_REVIEW",
         "MISSING_RESULTS",
         "CLAIM_NEEDS_REVIEW",
-        "GENERAL_REVIEW"
+        "GENERAL_REVIEW",
+        "CLAIM_NEEDS_REVIEW",
+        "GENERAL_REVIEW",
+        "CITATION_NEEDED",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "CLAIM_NEEDS_REVIEW"
       ],
       "scientific_disclaimer": "Automated evaluation scores are structural, factual, and linguistic heuristics. They must never be represented as objective scientific verification or proof of empirical truth."
     },
@@ -598,13 +620,13 @@
       "engine_type": "section-level-long-form",
       "provider_name": "fake",
       "model_name": "deterministic-demo",
-      "timestamp": "2026-11-28T16:27:29.982361+00:00",
+      "timestamp": "2026-12-01T16:43:32.515975+00:00",
       "requested_words": 5000,
-      "generated_words": 4809,
-      "word_count_ratio": 0.962,
-      "duration_ms": 18,
+      "generated_words": 4806,
+      "word_count_ratio": 0.961,
+      "duration_ms": 192,
       "input_tokens": null,
-      "output_tokens": 6741,
+      "output_tokens": 6750,
       "estimated_cost_usd": 0.0,
       "overall_score": 96.28,
       "passed": true,
@@ -657,13 +679,13 @@
           "passed": true,
           "weight": 1.0,
           "details": {
-            "actual_words": 4809,
+            "actual_words": 4806,
             "target_words": 5000,
-            "ratio": 0.962
+            "ratio": 0.961
           },
           "deficiencies": [],
           "strengths": [
-            "Optimal word-count adherence: 4809 words (96.2% of 5000 target)."
+            "Optimal word-count adherence: 4806 words (96.1% of 5000 target)."
           ]
         },
         "methodological_detail": {
@@ -729,7 +751,7 @@
           "details": {
             "ttr": 0.161,
             "platitudes_count": 0,
-            "total_tokens": 4809
+            "total_tokens": 4806
           },
           "deficiencies": [],
           "strengths": [
@@ -768,12 +790,12 @@
           "weight": 1.0,
           "details": {
             "bullet_ratio": 0.042,
-            "fkgl": 22.39,
-            "fre": -35.72,
+            "fkgl": 22.4,
+            "fre": -35.73,
             "asl": 16.72
           },
           "deficiencies": [
-            "Prose register overly convoluted (FKGL 22.39 > 20.0)."
+            "Prose register overly convoluted (FKGL 22.4 > 20.0)."
           ],
           "strengths": [
             "Continuous academic prose maintained (4.2% bullet lines, well under 15% threshold)."
@@ -781,9 +803,17 @@
         }
       },
       "review_warnings": [
-        "GENERAL_REVIEW",
         "CLAIM_NEEDS_REVIEW",
-        "GENERAL_REVIEW"
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "CITATION_NEEDED",
+        "CITATION_NEEDED",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "CLAIM_NEEDS_REVIEW"
       ],
       "scientific_disclaimer": "Automated evaluation scores are structural, factual, and linguistic heuristics. They must never be represented as objective scientific verification or proof of empirical truth."
     },
@@ -793,13 +823,13 @@
       "engine_type": "section-level-long-form",
       "provider_name": "fake",
       "model_name": "deterministic-demo",
-      "timestamp": "2026-11-28T16:27:30.025714+00:00",
+      "timestamp": "2026-12-01T16:43:32.736357+00:00",
       "requested_words": 5000,
-      "generated_words": 4834,
-      "word_count_ratio": 0.967,
-      "duration_ms": 17,
+      "generated_words": 4863,
+      "word_count_ratio": 0.973,
+      "duration_ms": 194,
       "input_tokens": null,
-      "output_tokens": 6716,
+      "output_tokens": 6766,
       "estimated_cost_usd": 0.0,
       "overall_score": 97.14,
       "passed": true,
@@ -852,13 +882,13 @@
           "passed": true,
           "weight": 1.0,
           "details": {
-            "actual_words": 4834,
+            "actual_words": 4863,
             "target_words": 5000,
-            "ratio": 0.967
+            "ratio": 0.973
           },
           "deficiencies": [],
           "strengths": [
-            "Optimal word-count adherence: 4834 words (96.7% of 5000 target)."
+            "Optimal word-count adherence: 4863 words (97.3% of 5000 target)."
           ]
         },
         "methodological_detail": {
@@ -881,13 +911,13 @@
           "passed": true,
           "weight": 1.0,
           "details": {
-            "vocab_count": 36,
+            "vocab_count": 35,
             "has_math": true,
             "has_tables": true
           },
           "deficiencies": [],
           "strengths": [
-            "Dense academic domain terminology (36 concepts verified).",
+            "Dense academic domain terminology (35 concepts verified).",
             "Incorporates formal mathematical formulations and notation."
           ]
         },
@@ -924,7 +954,7 @@
           "details": {
             "ttr": 0.15,
             "platitudes_count": 0,
-            "total_tokens": 4834
+            "total_tokens": 4863
           },
           "deficiencies": [],
           "strengths": [
@@ -960,27 +990,38 @@
           "passed": true,
           "weight": 1.0,
           "details": {
-            "bullet_ratio": 0.041,
-            "fkgl": 22.65,
-            "fre": -37.35,
-            "asl": 16.82
+            "bullet_ratio": 0.04,
+            "fkgl": 22.52,
+            "fre": -36.65,
+            "asl": 16.69
           },
           "deficiencies": [
-            "Prose register overly convoluted (FKGL 22.65 > 20.0)."
+            "Prose register overly convoluted (FKGL 22.52 > 20.0)."
           ],
           "strengths": [
-            "Continuous academic prose maintained (4.1% bullet lines, well under 15% threshold)."
+            "Continuous academic prose maintained (4.0% bullet lines, well under 15% threshold)."
           ]
         }
       },
       "review_warnings": [
+        "CLAIM_NEEDS_REVIEW",
         "GENERAL_REVIEW",
         "CLAIM_NEEDS_REVIEW",
         "REFERENCE_INCOMPLETE",
         "GENERAL_REVIEW",
+        "CLAIM_NEEDS_REVIEW",
+        "GENERAL_REVIEW",
+        "CITATION_NEEDED",
+        "CITATION_NEEDED",
+        "CITATION_NEEDED",
+        "CITATION_NEEDED",
+        "CITATION_NEEDED",
+        "GENERAL_REVIEW",
         "REFERENCE_INCOMPLETE",
         "REFERENCE_INCOMPLETE",
-        "REFERENCE_INCOMPLETE"
+        "REFERENCE_INCOMPLETE",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW"
       ],
       "scientific_disclaimer": "Automated evaluation scores are structural, factual, and linguistic heuristics. They must never be represented as objective scientific verification or proof of empirical truth."
     },
@@ -990,13 +1031,13 @@
       "engine_type": "section-level-long-form",
       "provider_name": "fake",
       "model_name": "deterministic-demo",
-      "timestamp": "2026-11-28T16:27:30.058002+00:00",
+      "timestamp": "2026-12-01T16:43:32.876624+00:00",
       "requested_words": 3000,
-      "generated_words": 2916,
-      "word_count_ratio": 0.972,
-      "duration_ms": 11,
+      "generated_words": 2914,
+      "word_count_ratio": 0.971,
+      "duration_ms": 119,
       "input_tokens": null,
-      "output_tokens": 4089,
+      "output_tokens": 4090,
       "estimated_cost_usd": 0.0,
       "overall_score": 96.36,
       "passed": true,
@@ -1049,13 +1090,13 @@
           "passed": true,
           "weight": 1.0,
           "details": {
-            "actual_words": 2916,
+            "actual_words": 2914,
             "target_words": 3000,
-            "ratio": 0.972
+            "ratio": 0.971
           },
           "deficiencies": [],
           "strengths": [
-            "Optimal word-count adherence: 2916 words (97.2% of 3000 target)."
+            "Optimal word-count adherence: 2914 words (97.1% of 3000 target)."
           ]
         },
         "methodological_detail": {
@@ -1121,7 +1162,7 @@
           "details": {
             "ttr": 0.239,
             "platitudes_count": 0,
-            "total_tokens": 2916
+            "total_tokens": 2914
           },
           "deficiencies": [],
           "strengths": [
@@ -1161,7 +1202,7 @@
           "details": {
             "bullet_ratio": 0.069,
             "fkgl": 22.53,
-            "fre": -35.51,
+            "fre": -35.52,
             "asl": 17.39
           },
           "deficiencies": [
@@ -1173,12 +1214,19 @@
         }
       },
       "review_warnings": [
-        "GENERAL_REVIEW",
         "INPUT_CONFLICT",
         "CLAIM_NEEDS_REVIEW",
         "REFERENCE_INCOMPLETE",
         "GENERAL_REVIEW",
-        "REFERENCE_INCOMPLETE"
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "REFERENCE_INCOMPLETE",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "CLAIM_NEEDS_REVIEW"
       ],
       "scientific_disclaimer": "Automated evaluation scores are structural, factual, and linguistic heuristics. They must never be represented as objective scientific verification or proof of empirical truth."
     },
@@ -1188,13 +1236,13 @@
       "engine_type": "section-level-long-form",
       "provider_name": "fake",
       "model_name": "deterministic-demo",
-      "timestamp": "2026-11-28T16:27:30.112216+00:00",
+      "timestamp": "2026-12-01T16:43:33.175164+00:00",
       "requested_words": 7000,
-      "generated_words": 6798,
+      "generated_words": 6794,
       "word_count_ratio": 0.971,
-      "duration_ms": 23,
+      "duration_ms": 268,
       "input_tokens": null,
-      "output_tokens": 9435,
+      "output_tokens": 9441,
       "estimated_cost_usd": 0.0,
       "overall_score": 95.47,
       "passed": true,
@@ -1247,13 +1295,13 @@
           "passed": true,
           "weight": 1.0,
           "details": {
-            "actual_words": 6798,
+            "actual_words": 6794,
             "target_words": 7000,
             "ratio": 0.971
           },
           "deficiencies": [],
           "strengths": [
-            "Optimal word-count adherence: 6798 words (97.1% of 7000 target)."
+            "Optimal word-count adherence: 6794 words (97.1% of 7000 target)."
           ]
         },
         "methodological_detail": {
@@ -1319,7 +1367,7 @@
           "details": {
             "ttr": 0.113,
             "platitudes_count": 0,
-            "total_tokens": 6798
+            "total_tokens": 6794
           },
           "deficiencies": [
             "Low lexical diversity (TTR 0.11 < 0.12 indicates boilerplate repetition)."
@@ -1372,9 +1420,16 @@
         }
       },
       "review_warnings": [
-        "GENERAL_REVIEW",
         "CLAIM_NEEDS_REVIEW",
-        "GENERAL_REVIEW"
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "CITATION_NEEDED",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "CLAIM_NEEDS_REVIEW"
       ],
       "scientific_disclaimer": "Automated evaluation scores are structural, factual, and linguistic heuristics. They must never be represented as objective scientific verification or proof of empirical truth."
     },
@@ -1384,29 +1439,29 @@
       "engine_type": "section-level-long-form",
       "provider_name": "fake",
       "model_name": "deterministic-demo",
-      "timestamp": "2026-11-28T16:27:30.136516+00:00",
+      "timestamp": "2026-12-01T16:43:33.257757+00:00",
       "requested_words": 1500,
-      "generated_words": 1439,
-      "word_count_ratio": 0.959,
-      "duration_ms": 6,
+      "generated_words": 1411,
+      "word_count_ratio": 0.941,
+      "duration_ms": 64,
       "input_tokens": null,
-      "output_tokens": 2128,
+      "output_tokens": 2060,
       "estimated_cost_usd": 0.0,
-      "overall_score": 92.93,
+      "overall_score": 92.44,
       "passed": true,
       "dimension_scores": {
         "fact_preservation": {
-          "score": 78.95,
+          "score": 73.68,
           "passed": true,
           "weight": 1.2,
           "details": {
-            "recalled_count": 15,
+            "recalled_count": 14,
             "total_concepts": 19,
-            "ratio": 0.789
+            "ratio": 0.737
           },
           "deficiencies": [],
           "strengths": [
-            "High fact preservation: 15/19 key concepts retained."
+            "High fact preservation: 14/19 key concepts retained."
           ]
         },
         "citation_preservation": {
@@ -1443,13 +1498,13 @@
           "passed": true,
           "weight": 1.0,
           "details": {
-            "actual_words": 1439,
+            "actual_words": 1411,
             "target_words": 1500,
-            "ratio": 0.959
+            "ratio": 0.941
           },
           "deficiencies": [],
           "strengths": [
-            "Optimal word-count adherence: 1439 words (95.9% of 1500 target)."
+            "Optimal word-count adherence: 1411 words (94.1% of 1500 target)."
           ]
         },
         "methodological_detail": {
@@ -1512,9 +1567,9 @@
           "passed": true,
           "weight": 1.0,
           "details": {
-            "ttr": 0.442,
+            "ttr": 0.444,
             "platitudes_count": 0,
-            "total_tokens": 1439
+            "total_tokens": 1411
           },
           "deficiencies": [],
           "strengths": [
@@ -1531,7 +1586,7 @@
           },
           "deficiencies": [],
           "strengths": [
-            "Properly declared unconducted empirical status with explicit researcher input notice."
+            "Properly declared unconducted empirical status with explicit formal disclosure."
           ]
         },
         "numerical_accuracy": {
@@ -1552,26 +1607,33 @@
           "passed": true,
           "weight": 1.0,
           "details": {
-            "bullet_ratio": 0.075,
-            "fkgl": 22.93,
-            "fre": -35.14,
-            "asl": 19.21
+            "bullet_ratio": 0.077,
+            "fkgl": 23.03,
+            "fre": -35.58,
+            "asl": 19.35
           },
           "deficiencies": [
-            "Prose register overly convoluted (FKGL 22.93 > 20.0)."
+            "Prose register overly convoluted (FKGL 23.03 > 20.0)."
           ],
           "strengths": [
-            "Continuous academic prose maintained (7.5% bullet lines, well under 15% threshold)."
+            "Continuous academic prose maintained (7.7% bullet lines, well under 15% threshold)."
           ]
         }
       },
       "review_warnings": [
-        "GENERAL_REVIEW",
         "MISSING_RESULTS",
         "CLAIM_NEEDS_REVIEW",
         "REFERENCE_INCOMPLETE",
         "GENERAL_REVIEW",
-        "REFERENCE_INCOMPLETE"
+        "CLAIM_NEEDS_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "REFERENCE_INCOMPLETE",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "CLAIM_NEEDS_REVIEW"
       ],
       "scientific_disclaimer": "Automated evaluation scores are structural, factual, and linguistic heuristics. They must never be represented as objective scientific verification or proof of empirical truth."
     },
@@ -1581,13 +1643,13 @@
       "engine_type": "section-level-long-form",
       "provider_name": "fake",
       "model_name": "deterministic-demo",
-      "timestamp": "2026-11-28T16:27:30.168277+00:00",
+      "timestamp": "2026-12-01T16:43:33.400490+00:00",
       "requested_words": 3000,
-      "generated_words": 2956,
-      "word_count_ratio": 0.985,
-      "duration_ms": 11,
+      "generated_words": 2991,
+      "word_count_ratio": 0.997,
+      "duration_ms": 122,
       "input_tokens": null,
-      "output_tokens": 4197,
+      "output_tokens": 4209,
       "estimated_cost_usd": 0.0,
       "overall_score": 97.47,
       "passed": true,
@@ -1640,13 +1702,13 @@
           "passed": true,
           "weight": 1.0,
           "details": {
-            "actual_words": 2956,
+            "actual_words": 2991,
             "target_words": 3000,
-            "ratio": 0.985
+            "ratio": 0.997
           },
           "deficiencies": [],
           "strengths": [
-            "Optimal word-count adherence: 2956 words (98.5% of 3000 target)."
+            "Optimal word-count adherence: 2991 words (99.7% of 3000 target)."
           ]
         },
         "methodological_detail": {
@@ -1669,13 +1731,13 @@
           "passed": true,
           "weight": 1.0,
           "details": {
-            "vocab_count": 35,
+            "vocab_count": 34,
             "has_math": true,
             "has_tables": true
           },
           "deficiencies": [],
           "strengths": [
-            "Dense academic domain terminology (35 concepts verified).",
+            "Dense academic domain terminology (34 concepts verified).",
             "Incorporates formal mathematical formulations and notation."
           ]
         },
@@ -1712,7 +1774,7 @@
           "details": {
             "ttr": 0.239,
             "platitudes_count": 0,
-            "total_tokens": 2956
+            "total_tokens": 2991
           },
           "deficiencies": [],
           "strengths": [
@@ -1750,25 +1812,33 @@
           "passed": true,
           "weight": 1.0,
           "details": {
-            "bullet_ratio": 0.07,
-            "fkgl": 22.38,
-            "fre": -34.01,
-            "asl": 17.64
+            "bullet_ratio": 0.069,
+            "fkgl": 22.4,
+            "fre": -34.1,
+            "asl": 17.66
           },
           "deficiencies": [
-            "Prose register overly convoluted (FKGL 22.38 > 20.0)."
+            "Prose register overly convoluted (FKGL 22.4 > 20.0)."
           ],
           "strengths": [
-            "Continuous academic prose maintained (7.0% bullet lines, well under 15% threshold)."
+            "Continuous academic prose maintained (6.9% bullet lines, well under 15% threshold)."
           ]
         }
       },
       "review_warnings": [
-        "GENERAL_REVIEW",
         "CLAIM_NEEDS_REVIEW",
         "REFERENCE_INCOMPLETE",
         "GENERAL_REVIEW",
-        "REFERENCE_INCOMPLETE"
+        "CLAIM_NEEDS_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "REFERENCE_INCOMPLETE",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "GENERAL_REVIEW",
+        "CLAIM_NEEDS_REVIEW"
       ],
       "scientific_disclaimer": "Automated evaluation scores are structural, factual, and linguistic heuristics. They must never be represented as objective scientific verification or proof of empirical truth."
     }
@@ -1780,7 +1850,7 @@
       "engine_type": "single-pass-legacy",
       "provider_name": "fake",
       "model_name": "deterministic-demo",
-      "timestamp": "2026-11-28T16:27:29.884078+00:00",
+      "timestamp": "2026-12-01T16:43:32.019691+00:00",
       "requested_words": 5000,
       "generated_words": 999,
       "word_count_ratio": 0.2,
@@ -1976,7 +2046,7 @@
       "engine_type": "single-pass-legacy",
       "provider_name": "fake",
       "model_name": "deterministic-demo",
-      "timestamp": "2026-11-28T16:27:29.917878+00:00",
+      "timestamp": "2026-12-01T16:43:32.164941+00:00",
       "requested_words": 3000,
       "generated_words": 892,
       "word_count_ratio": 0.297,
@@ -2173,7 +2243,7 @@
       "engine_type": "single-pass-legacy",
       "provider_name": "fake",
       "model_name": "deterministic-demo",
-      "timestamp": "2026-11-28T16:27:29.951081+00:00",
+      "timestamp": "2026-12-01T16:43:32.310779+00:00",
       "requested_words": 3000,
       "generated_words": 846,
       "word_count_ratio": 0.282,
@@ -2371,7 +2441,7 @@
       "engine_type": "single-pass-legacy",
       "provider_name": "fake",
       "model_name": "deterministic-demo",
-      "timestamp": "2026-11-28T16:27:29.995508+00:00",
+      "timestamp": "2026-12-01T16:43:32.529089+00:00",
       "requested_words": 5000,
       "generated_words": 908,
       "word_count_ratio": 0.182,
@@ -2568,7 +2638,7 @@
       "engine_type": "single-pass-legacy",
       "provider_name": "fake",
       "model_name": "deterministic-demo",
-      "timestamp": "2026-11-28T16:27:30.038592+00:00",
+      "timestamp": "2026-12-01T16:43:32.749015+00:00",
       "requested_words": 5000,
       "generated_words": 690,
       "word_count_ratio": 0.138,
@@ -2763,7 +2833,7 @@
       "engine_type": "single-pass-legacy",
       "provider_name": "fake",
       "model_name": "deterministic-demo",
-      "timestamp": "2026-11-28T16:27:30.070575+00:00",
+      "timestamp": "2026-12-01T16:43:32.889183+00:00",
       "requested_words": 3000,
       "generated_words": 765,
       "word_count_ratio": 0.255,
@@ -2959,7 +3029,7 @@
       "engine_type": "single-pass-legacy",
       "provider_name": "fake",
       "model_name": "deterministic-demo",
-      "timestamp": "2026-11-28T16:27:30.125616+00:00",
+      "timestamp": "2026-12-01T16:43:33.188342+00:00",
       "requested_words": 7000,
       "generated_words": 977,
       "word_count_ratio": 0.14,
@@ -3155,7 +3225,7 @@
       "engine_type": "single-pass-legacy",
       "provider_name": "fake",
       "model_name": "deterministic-demo",
-      "timestamp": "2026-11-28T16:27:30.148425+00:00",
+      "timestamp": "2026-12-01T16:43:33.269537+00:00",
       "requested_words": 1500,
       "generated_words": 610,
       "word_count_ratio": 0.407,
@@ -3350,7 +3420,7 @@
       "engine_type": "single-pass-legacy",
       "provider_name": "fake",
       "model_name": "deterministic-demo",
-      "timestamp": "2026-11-28T16:27:30.181002+00:00",
+      "timestamp": "2026-12-01T16:43:33.413120+00:00",
       "requested_words": 3000,
       "generated_words": 798,
       "word_count_ratio": 0.266,
@@ -3547,10 +3617,10 @@
       "model": "deterministic-demo",
       "passed_cases": 9,
       "pass_rate": 1.0,
-      "avg_generated_words": 3833.11,
+      "avg_generated_words": 3842.0,
       "avg_target_adherence_ratio": 0.97,
-      "avg_overall_score": 96.42,
-      "avg_latency_ms": 14.11,
+      "avg_overall_score": 96.27,
+      "avg_latency_ms": 155.56,
       "total_estimated_cost_usd": 0.0
     },
     "comparator_engine": {
@@ -3565,8 +3635,8 @@
       "total_estimated_cost_usd": 0.0
     },
     "comparative_deltas": {
-      "word_count_multiplier": 4.61,
-      "score_delta": 21.55,
+      "word_count_multiplier": 4.62,
+      "score_delta": 21.4,
       "adherence_ratio_delta": 0.73
     }
   },

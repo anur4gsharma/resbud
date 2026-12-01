@@ -36,6 +36,30 @@ AUTHOR_DATE_PATTERN = re.compile(
 )
 
 
+def _is_non_citation_bracket(raw_inside: str) -> bool:
+    """Return True for bracketed content that is mathematics or an internal anchor, not a citation.
+
+    Equation tokens (``[eq-1]``), figure anchors, numeric intervals (``[0, 1]``), decimal
+    bounds (``[1.5, 2.5]``), negative bounds, and expression-like content must never be
+    rewritten into IEEE citation numbers.
+    """
+    inner = raw_inside.strip()
+    lowered = inner.lower()
+    if lowered.startswith(("eq-", "eq_", "eq.", "fig-", "fig_", "table-", "table_")):
+        return True
+    tokens = [token.strip() for token in re.split(r"[,;]", inner) if token.strip()]
+    if any(token.lower().startswith(("eq-", "eq_")) for token in tokens):
+        return True
+    if any(re.fullmatch(r"-?\d+\.\d+", token) for token in tokens):
+        return True
+    if any(
+        re.fullmatch(r"-?\d+", token) and (token.startswith("-") or int(token) == 0)
+        for token in tokens
+    ):
+        return True
+    return bool(re.search(r"[\\=<>≤≥∂∑∫√^]", inner))
+
+
 def normalize_doi(doi: str | None) -> str | None:
     """Normalize and validate a Digital Object Identifier (DOI).
 
@@ -580,6 +604,8 @@ def process_manuscript_citations_and_bibliography(
         # Match bracketed tokens
         for match in CITATION_BRACKET_PATTERN.finditer(sec.content):
             content = match.group(1).strip()
+            if _is_non_citation_bracket(content):
+                continue
             # Handle comma-separated list [ref-1, ref-2] or range [1-3]
             sub_tokens = [t.strip() for t in re.split(r"[,;]", content) if t.strip()]
             for token in sub_tokens:
@@ -687,7 +713,8 @@ def process_manuscript_citations_and_bibliography(
             # In APA 7th mode, preserve author-date citations and convert [ref_id] / [N] to (Author, Year) if possible
             def replace_bracket_to_apa(m: re.Match[str]) -> str:
                 raw_inside = m.group(1).strip()
-                if raw_inside.lower().startswith(("fig", "table")):
+                # Preserve figure/table anchors, equation tokens, and mathematical intervals.
+                if _is_non_citation_bracket(raw_inside):
                     return m.group(0)
                 sub_toks = [t.strip() for t in re.split(r"[,;]", raw_inside) if t.strip()]
                 apa_parts: list[str] = []
@@ -740,8 +767,8 @@ def process_manuscript_citations_and_bibliography(
         # We find contiguous clusters of bracketed citations and format them cleanly
         def replace_bracket_group(m: re.Match[str]) -> str:
             raw_inside = m.group(1).strip()
-            # If it's a figure or table anchor, preserve it
-            if raw_inside.lower().startswith(("fig", "table")):
+            # Preserve figure/table anchors, equation tokens, and mathematical intervals.
+            if _is_non_citation_bracket(raw_inside):
                 return m.group(0)
 
             sub_toks = [t.strip() for t in re.split(r"[,;]", raw_inside) if t.strip()]
@@ -806,13 +833,16 @@ def process_manuscript_citations_and_bibliography(
         has_ref_section = True
 
     if has_ref_section:
+        printed_references = [ref for ref in final_references if ref.is_cited is not False]
         if is_apa:
             ref_entries = [
                 re.sub(r"^\[\d+\]\s*", "", ref.text.strip())
-                for ref in sorted(final_references, key=lambda r: r.text.lower())
+                for ref in sorted(printed_references, key=lambda r: r.text.lower())
             ]
         else:
-            ref_entries = [format_ieee_reference(ref, ref.citation_number) for ref in final_references]
+            ref_entries = [
+                format_ieee_reference(ref, ref.citation_number) for ref in printed_references
+            ]
         references_content = "\n\n".join(ref_entries)
         references_section = PaperSection(
             id="references",

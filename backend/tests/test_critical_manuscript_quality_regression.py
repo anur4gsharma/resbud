@@ -257,9 +257,11 @@ def test_unconducted_results_produce_hypothesized_protocol_not_fabricated_claims
     )
 
     plan = create_manuscript_plan(brief)
-    # Abstract must not claim empirical performance gains
+    # Abstract must not claim empirical performance gains and must not contain placeholder text
     assert "empirical findings demonstrate" not in plan.abstract.lower()
-    assert "remain proposed without collected evaluation data" in plan.abstract.lower()
+    assert "no empirical evaluation data were collected" in plan.abstract.lower()
+    assert "[note:" not in plan.abstract.lower()
+    assert "insert your verified" not in plan.abstract.lower()
 
 
 def test_large_section_with_embedded_figures_exports_successfully() -> None:
