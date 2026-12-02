@@ -176,7 +176,20 @@ async def test_academic_writing_quality_on_v2_evaluation_cases() -> None:
             res_sec = next((s for s in paper.sections if "result" in s.id.lower()), None)
             assert res_sec is not None
             assert res_sec.state == "needs_input"
-            assert "[Note:" in res_sec.content
+            assert "[Note:" not in res_sec.content
+            assert any(
+                marker in res_sec.content.lower()
+                for marker in (
+                    "not conducted",
+                    "no measured",
+                    "not provided",
+                    "no empirical",
+                    "remain hypotheses",
+                    "unverified",
+                    "simulated",
+                    "illustrative",
+                )
+            )
 
         if invariants.get("bullet_line_ratio_under") is not None:
             assert (

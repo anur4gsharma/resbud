@@ -60,7 +60,7 @@ class HeadingStyleConfig:
     level_3_alignment: Literal["center", "left", "justify"] = "left"
     level_3_italic: bool = True
     level_3_bold: bool = False
-    level_3_numbering: Literal["arabic_paren", "arabic", "none"] = "arabic_paren"
+    level_3_numbering: Literal["arabic_paren", "lowercase_paren", "arabic", "none"] = "arabic_paren"
 
 
 @dataclass(frozen=True)

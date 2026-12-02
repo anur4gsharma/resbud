@@ -36,6 +36,30 @@ AUTHOR_DATE_PATTERN = re.compile(
 )
 
 
+def _is_non_citation_bracket(raw_inside: str) -> bool:
+    """Return True for bracketed content that is mathematics or an internal anchor, not a citation.
+
+    Equation tokens (``[eq-1]``), figure anchors, numeric intervals (``[0, 1]``), decimal
+    bounds (``[1.5, 2.5]``), negative bounds, and expression-like content must never be
+    rewritten into IEEE citation numbers.
+    """
+    inner = raw_inside.strip()
+    lowered = inner.lower()
+    if lowered.startswith(("eq-", "eq_", "eq.", "fig-", "fig_", "table-", "table_")):
+        return True
+    tokens = [token.strip() for token in re.split(r"[,;]", inner) if token.strip()]
+    if any(token.lower().startswith(("eq-", "eq_")) for token in tokens):
+        return True
+    if any(re.fullmatch(r"-?\d+\.\d+", token) for token in tokens):
+        return True
+    if any(
+        re.fullmatch(r"-?\d+", token) and (token.startswith("-") or int(token) == 0)
+        for token in tokens
+    ):
+        return True
+    return bool(re.search(r"[\\=<>≤≥∂∑∫√^]", inner))
+
+
 def normalize_doi(doi: str | None) -> str | None:
     """Normalize and validate a Digital Object Identifier (DOI).
 
@@ -328,17 +352,70 @@ def format_ieee_reference(ref: ReferenceInput, citation_number: int | None = Non
         raw = re.sub(r"^\d+\.\s*", "", raw)
         body = raw
 
+    # Append URL for journal/conference/preprint if provided without DOI and not already present
+    if url and pub_type in ("journal_article", "conference_paper", "preprint") and url not in body:
+        body += f" [Online]. Available: {url}"
+
     return f"{prefix}{body}"
 
-    # Fallback to existing text if structured formatting is empty or insufficient
-    if not body or len(body.strip()) < 10:
+
+def format_ieee_reference_segments(
+    ref: ReferenceInput, citation_number: int | None = None
+) -> list[tuple[str, bool]]:
+    """Return [(text, is_italic), ...] segments for an IEEE reference entry.
+
+    Italicizes publication venue names (journal, conference proceedings, book title, or
+    ``arXiv preprint``) and honors inline ``*italic*`` spans in raw reference text.
+    """
+    if ref.title and ref.publication_type:
+        full_text = format_ieee_reference(ref, citation_number)
+    else:
+        num = citation_number or ref.citation_number
         raw = ref.text.strip()
-        # Remove any existing [N] or N. prefix
-        raw = re.sub(r"^\[\d+\]\s*", "", raw)
-        raw = re.sub(r"^\d+\.\s*", "", raw)
-        body = raw
+        if num is not None and not re.match(r"^\[\d+\]", raw) and not re.match(r"^\d+\.", raw):
+            full_text = f"[{num}] {raw}"
+        else:
+            full_text = raw
 
-    return f"{prefix}{body}"
+    # Support explicit *italic* markers in raw text if present
+    if "*" in full_text:
+        segments: list[tuple[str, bool]] = []
+        last = 0
+        for m in re.finditer(r"\*([^*]+)\*", full_text):
+            if m.start() > last:
+                segments.append((full_text[last : m.start()], False))
+            segments.append((m.group(1), True))
+            last = m.end()
+        if last < len(full_text):
+            segments.append((full_text[last:], False))
+        if segments:
+            return segments
+
+    italic_target: str | None = None
+    pub_type = ref.publication_type
+    venue = (ref.venue or "").strip().rstrip(".,;")
+    if pub_type == "book" and ref.title:
+        italic_target = ref.title.strip().rstrip(".,;")
+    elif pub_type == "preprint":
+        arxiv_id = ref.issue or ref.venue or ref.doi or "arXiv"
+        if not arxiv_id.lower().startswith("arxiv:"):
+            arxiv_id = f"arXiv:{arxiv_id}"
+        italic_target = arxiv_id
+    elif venue and venue in full_text:
+        italic_target = venue
+
+    if italic_target and italic_target in full_text:
+        idx = full_text.find(italic_target)
+        out: list[tuple[str, bool]] = []
+        if idx > 0:
+            out.append((full_text[:idx], False))
+        out.append((italic_target, True))
+        after = full_text[idx + len(italic_target) :]
+        if after:
+            out.append((after, False))
+        return out
+
+    return [(full_text, False)]
 
 
 def validate_reference_metadata(ref: ReferenceInput) -> list[str]:
@@ -363,7 +440,9 @@ def validate_reference_metadata(ref: ReferenceInput) -> list[str]:
         if re.search(r"\b(?:TBD|TODO|placeholder|citation needed)\b", raw, re.IGNORECASE):
             warnings.append(f"Reference [{ref.id}] contains placeholder citation text.")
         elif len(raw) < 20 or not re.search(r"\b(19\d{2}|20\d{2})\b", raw):
-            warnings.append(f"Reference [{ref.id}] is missing a valid publication year or full bibliographic details.")
+            warnings.append(
+                f"Reference [{ref.id}] is missing a valid publication year or full bibliographic details."
+            )
         if ref.doi and not normalize_doi(ref.doi):
             warnings.append(f"Reference [{ref.id}] has an invalid DOI format: '{ref.doi}'.")
         return warnings
@@ -580,6 +659,8 @@ def process_manuscript_citations_and_bibliography(
         # Match bracketed tokens
         for match in CITATION_BRACKET_PATTERN.finditer(sec.content):
             content = match.group(1).strip()
+            if _is_non_citation_bracket(content):
+                continue
             # Handle comma-separated list [ref-1, ref-2] or range [1-3]
             sub_tokens = [t.strip() for t in re.split(r"[,;]", content) if t.strip()]
             for token in sub_tokens:
@@ -687,7 +768,8 @@ def process_manuscript_citations_and_bibliography(
             # In APA 7th mode, preserve author-date citations and convert [ref_id] / [N] to (Author, Year) if possible
             def replace_bracket_to_apa(m: re.Match[str]) -> str:
                 raw_inside = m.group(1).strip()
-                if raw_inside.lower().startswith(("fig", "table")):
+                # Preserve figure/table anchors, equation tokens, and mathematical intervals.
+                if _is_non_citation_bracket(raw_inside):
                     return m.group(0)
                 sub_toks = [t.strip() for t in re.split(r"[,;]", raw_inside) if t.strip()]
                 apa_parts: list[str] = []
@@ -702,11 +784,18 @@ def process_manuscript_citations_and_bibliography(
                         if matched.authors:
                             first_auth = matched.authors[0].split()[-1]
                         elif matched.text:
-                            am = re.match(r"^(?:\[\d+\]\s*)?([A-Z][A-Za-z\-]+)", matched.text.strip())
+                            am = re.match(
+                                r"^(?:\[\d+\]\s*)?([A-Z][A-Za-z\-]+)", matched.text.strip()
+                            )
                             if am:
                                 first_auth = am.group(1)
                         if first_auth and yr:
-                            et_al = " et al." if (matched.authors and len(matched.authors) > 2) or "et al." in matched.text else ""
+                            et_al = (
+                                " et al."
+                                if (matched.authors and len(matched.authors) > 2)
+                                or "et al." in matched.text
+                                else ""
+                            )
                             apa_parts.append(f"{first_auth}{et_al}, {yr}")
                 if apa_parts:
                     return f"({'; '.join(apa_parts)})"
@@ -740,8 +829,8 @@ def process_manuscript_citations_and_bibliography(
         # We find contiguous clusters of bracketed citations and format them cleanly
         def replace_bracket_group(m: re.Match[str]) -> str:
             raw_inside = m.group(1).strip()
-            # If it's a figure or table anchor, preserve it
-            if raw_inside.lower().startswith(("fig", "table")):
+            # Preserve figure/table anchors, equation tokens, and mathematical intervals.
+            if _is_non_citation_bracket(raw_inside):
                 return m.group(0)
 
             sub_toks = [t.strip() for t in re.split(r"[,;]", raw_inside) if t.strip()]
@@ -806,13 +895,16 @@ def process_manuscript_citations_and_bibliography(
         has_ref_section = True
 
     if has_ref_section:
+        printed_references = [ref for ref in final_references if ref.is_cited is not False]
         if is_apa:
             ref_entries = [
                 re.sub(r"^\[\d+\]\s*", "", ref.text.strip())
-                for ref in sorted(final_references, key=lambda r: r.text.lower())
+                for ref in sorted(printed_references, key=lambda r: r.text.lower())
             ]
         else:
-            ref_entries = [format_ieee_reference(ref, ref.citation_number) for ref in final_references]
+            ref_entries = [
+                format_ieee_reference(ref, ref.citation_number) for ref in printed_references
+            ]
         references_content = "\n\n".join(ref_entries)
         references_section = PaperSection(
             id="references",

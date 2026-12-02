@@ -458,7 +458,10 @@ def test_pdf_academic_font_registration_and_times_new_roman() -> None:
         f = pdfmetrics.getFont("AcademicSerif")
         face_file = getattr(getattr(f, "face", None), "filename", "")
         # Should be a TrueType serif font (e.g., Times New Roman or Liberation Serif)
-        assert any(candidate in face_file.lower() for candidate in ["times", "serif", "liberation", "roman"])
+        assert any(
+            candidate in face_file.lower()
+            for candidate in ["times", "serif", "liberation", "roman"]
+        )
 
     # Export a test paper with title, H1, H2, H3
     paper = copy.deepcopy(PAPER)
@@ -480,4 +483,3 @@ def test_pdf_academic_font_registration_and_times_new_roman() -> None:
         assert "Example Study" in text
         assert "Section Level Two Heading" in text
         assert "Section Level Three Heading" in text
-

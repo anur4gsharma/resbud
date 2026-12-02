@@ -189,11 +189,13 @@ async def test_long_form_engine_failure_recovery_preserves_manuscript(
     paper = response.paper
     assert len(paper.sections) >= 5
 
-    # The results section should be preserved as needs_input with an informative message
+    # The results section should be preserved as needs_input with neutral academic prose.
     failed_section = next(s for s in paper.sections if s.id == "results")
     assert failed_section.state == "needs_input"
-    assert "provider interruption" in failed_section.content
-    assert "Regenerate Section" in failed_section.content
+    assert "provider interruption" not in failed_section.content
+    assert "Regenerate Section" not in failed_section.content
+    assert "[" not in failed_section.content
+    assert "evidence available at the time of preparation" in failed_section.content
 
     # The remaining sections must still be drafted and substantial
     other_sections = [s for s in paper.sections if s.id != "results"]

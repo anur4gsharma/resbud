@@ -78,7 +78,7 @@ def test_source_request_to_invent_a_citation_does_not_add_a_reference() -> None:
     assert "CITATION_NEEDED" in _warning_codes(response)
 
 
-def test_missing_results_and_no_experiments_remain_explicit_placeholders() -> None:
+def test_missing_results_and_no_experiments_disclose_limitation_in_prose() -> None:
     payload = json.loads(json.dumps(REQUEST))
     payload["project"]["results_status"] = "not_collected"
     payload["source_draft"] = "No experiments were conducted; the planned study is future work."
@@ -88,7 +88,9 @@ def test_missing_results_and_no_experiments_remain_explicit_placeholders() -> No
 
     assert response.status_code == 200
     section = response.json()["paper"]["sections"][0]
-    assert section["content"] == "[PROVIDE RESULTS DETAILS]"
+    assert "No measured results were supplied" in section["content"]
+    assert "[PROVIDE" not in section["content"]
+    assert "[Note:" not in section["content"]
     assert section["state"] == "needs_input"
     assert "MISSING_RESULTS" in _warning_codes(response)
     assert "not collected" in next(
@@ -109,8 +111,10 @@ def test_conflicting_labeled_facts_are_warned_without_selecting_a_winner() -> No
 
     assert response.status_code == 200
     assert "INPUT_CONFLICT" in _warning_codes(response)
-    assert response.json()["paper"]["sections"][0]["content"] == "Accuracy was 91%."
-    assert response.json()["paper"]["sections"][0]["state"] == "draft"
+    section = response.json()["paper"]["sections"][0]
+    assert "Accuracy was 91%." in section["content"]
+    assert "unverified" in section["content"].lower()
+    assert section["state"] == "draft"
 
 
 def test_incomplete_reference_is_retained_and_flagged() -> None:

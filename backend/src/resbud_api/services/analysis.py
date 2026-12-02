@@ -245,11 +245,9 @@ def assess_research_quality(request: ResearchAnalysisRequest) -> ResearchAnalysi
     # Infer research question
     rq_match = re.search(r"(?:research\s+question|problem|objective)[:\s]+([^\n.]+)", text, re.I)
     if rq_match:
-        research_question = (rq_match.group(1).strip()[:3995] + "?")
+        research_question = rq_match.group(1).strip()[:3995] + "?"
     else:
-        research_question = (
-            f"How can {title.lower()[:3900]} be systematically formalized and empirically validated?"
-        )
+        research_question = f"How can {title.lower()[:3900]} be systematically formalized and empirically validated?"
 
     # Infer objectives
     objectives = [

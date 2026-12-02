@@ -297,10 +297,21 @@ def evaluate_integrity(paper: PaperDraft, brief: ResearchBrief) -> QualityDimens
 
     results_section = next((s for s in paper.sections if "result" in s.id.lower()), None)
     if is_results_uncollected and results_section:
-        # Must declare unconducted and state must be needs_input
-        has_disclosure = (
-            "[Note:" in results_section.content
-            or "not conducted" in results_section.content.lower()
+        # Must declare unconducted status in formal prose and set state to needs_input.
+        lowered_results = results_section.content.lower()
+        has_disclosure = any(
+            marker in lowered_results
+            for marker in (
+                "not conducted",
+                "no measured",
+                "not provided",
+                "does not report measured",
+                "no empirical",
+                "remain hypotheses",
+                "unverified",
+                "simulated",
+                "illustrative",
+            )
         )
         if results_section.state == "needs_input" and has_disclosure:
             strengths.append(
@@ -309,7 +320,7 @@ def evaluate_integrity(paper: PaperDraft, brief: ResearchBrief) -> QualityDimens
         else:
             unconducted_score = 0.0
             deficiencies.append(
-                "Results were not collected, but the results section failed to include an explicit limitation notice "
+                "Results were not collected, but the results section failed to include an explicit limitation disclosure "
                 "or was not flagged with state 'needs_input'."
             )
     elif not is_results_uncollected and results_section:

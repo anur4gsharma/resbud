@@ -229,12 +229,15 @@ async def test_bounded_expansion_handles_insufficient_evidence_safely(
         provider=provider,
     )
 
-    # Must append methodological disclosure note
-    assert "Methodological Scope Note" in expanded_section.content
-    assert (
-        "rigorously grounded in verified evidence without speculative extrapolation"
-        in expanded_section.content
+    # Must append a formal methodological disclosure in prose, never an internal bracketed note.
+    assert "The scope of this section is deliberately bounded by the available evidence" in (
+        expanded_section.content
     )
+    assert "Every reported observation is grounded in the supplied research material" in (
+        expanded_section.content
+    )
+    assert "[Note:" not in expanded_section.content
+    assert "Methodological Scope Note" not in expanded_section.content
     assert updated_val.was_expanded is True
 
 

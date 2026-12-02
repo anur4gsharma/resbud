@@ -9,6 +9,9 @@ from resbud_api.templates.base import (
     TypographyConfig,
 )
 from resbud_api.templates.ieee_conference import IEEE_CONFERENCE_CONFIG
+from resbud_api.templates.ieeetran_research_article import (
+    IEEETRAN_RESEARCH_ARTICLE_CONFIG,
+)
 
 DEFAULT_TYPOGRAPHY = TypographyConfig(
     font_family="Times New Roman",
@@ -71,6 +74,7 @@ _REGISTRY: dict[str, DocumentTemplateConfig] = {
     "default": DEFAULT_TEMPLATE_CONFIG,
     "generic_academic": DEFAULT_TEMPLATE_CONFIG,
     "ieee_conference": IEEE_CONFERENCE_CONFIG,
+    "ieeetran_research_article": IEEETRAN_RESEARCH_ARTICLE_CONFIG,
 }
 
 

@@ -54,6 +54,9 @@ class GenerationRequest {
       'affiliations',
       'figures',
       'include_review_notes_appendix',
+      'include_index_terms',
+      'preprint_overlay',
+      'publication_statements',
     };
     final filteredPrefs = <String, Object?>{
       for (final entry in rawPrefs.entries)
@@ -450,6 +453,7 @@ class AuthorMetadataPayload {
     this.roleOrTitle,
     this.isCorresponding = false,
     this.fundingAcknowledgment,
+    this.authorFootnote,
   });
 
   final String? id;
@@ -461,6 +465,7 @@ class AuthorMetadataPayload {
   final String? roleOrTitle;
   final bool isCorresponding;
   final String? fundingAcknowledgment;
+  final String? authorFootnote;
 
   String get effectiveId {
     final cleanId = id?.trim();
@@ -480,6 +485,7 @@ class AuthorMetadataPayload {
     String? roleOrTitle,
     bool? isCorresponding,
     String? fundingAcknowledgment,
+    String? authorFootnote,
   }) {
     return AuthorMetadataPayload(
       id: id ?? this.id,
@@ -491,6 +497,7 @@ class AuthorMetadataPayload {
       roleOrTitle: roleOrTitle ?? this.roleOrTitle,
       isCorresponding: isCorresponding ?? this.isCorresponding,
       fundingAcknowledgment: fundingAcknowledgment ?? this.fundingAcknowledgment,
+      authorFootnote: authorFootnote ?? this.authorFootnote,
     );
   }
 
@@ -513,6 +520,11 @@ class AuthorMetadataPayload {
         'author.funding_acknowledgment',
         500,
       ),
+      authorFootnote: _optionalBoundedString(
+        json['author_footnote'],
+        'author.author_footnote',
+        500,
+      ),
     );
   }
 
@@ -526,6 +538,103 @@ class AuthorMetadataPayload {
     if (roleOrTitle != null) 'role_or_title': roleOrTitle,
     'is_corresponding': isCorresponding,
     if (fundingAcknowledgment != null) 'funding_acknowledgment': fundingAcknowledgment,
+    if (authorFootnote != null) 'author_footnote': authorFootnote,
+  };
+}
+
+class PreprintOverlayPayload {
+  const PreprintOverlayPayload({
+    this.enabled = false,
+    this.arxivId,
+    this.version,
+    this.subjectClassification,
+    this.submissionDate,
+  });
+
+  final bool enabled;
+  final String? arxivId;
+  final String? version;
+  final String? subjectClassification;
+  final String? submissionDate;
+
+  factory PreprintOverlayPayload.fromJson(Map<String, Object?> json) {
+    return PreprintOverlayPayload(
+      enabled: json['enabled'] == true,
+      arxivId: _optionalBoundedString(json['arxiv_id'], 'preprint_overlay.arxiv_id', 100),
+      version: _optionalBoundedString(json['version'], 'preprint_overlay.version', 20),
+      subjectClassification: _optionalBoundedString(
+        json['subject_classification'],
+        'preprint_overlay.subject_classification',
+        100,
+      ),
+      submissionDate: _optionalBoundedString(
+        json['submission_date'],
+        'preprint_overlay.submission_date',
+        100,
+      ),
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'enabled': enabled,
+    if (arxivId != null) 'arxiv_id': arxivId,
+    if (version != null) 'version': version,
+    if (subjectClassification != null) 'subject_classification': subjectClassification,
+    if (submissionDate != null) 'submission_date': submissionDate,
+  };
+}
+
+class PublicationStatementsPayload {
+  const PublicationStatementsPayload({
+    this.dataAvailability,
+    this.supplementaryMaterial,
+    this.funding,
+    this.conflictOfInterest,
+    this.acknowledgments,
+  });
+
+  final String? dataAvailability;
+  final String? supplementaryMaterial;
+  final String? funding;
+  final String? conflictOfInterest;
+  final String? acknowledgments;
+
+  factory PublicationStatementsPayload.fromJson(Map<String, Object?> json) {
+    return PublicationStatementsPayload(
+      dataAvailability: _optionalBoundedString(
+        json['data_availability'],
+        'publication_statements.data_availability',
+        4000,
+      ),
+      supplementaryMaterial: _optionalBoundedString(
+        json['supplementary_material'],
+        'publication_statements.supplementary_material',
+        4000,
+      ),
+      funding: _optionalBoundedString(
+        json['funding'],
+        'publication_statements.funding',
+        4000,
+      ),
+      conflictOfInterest: _optionalBoundedString(
+        json['conflict_of_interest'],
+        'publication_statements.conflict_of_interest',
+        4000,
+      ),
+      acknowledgments: _optionalBoundedString(
+        json['acknowledgments'],
+        'publication_statements.acknowledgments',
+        4000,
+      ),
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    if (dataAvailability != null) 'data_availability': dataAvailability,
+    if (supplementaryMaterial != null) 'supplementary_material': supplementaryMaterial,
+    if (funding != null) 'funding': funding,
+    if (conflictOfInterest != null) 'conflict_of_interest': conflictOfInterest,
+    if (acknowledgments != null) 'acknowledgments': acknowledgments,
   };
 }
 
@@ -623,6 +732,24 @@ class StructuredFigurePayload {
     this.figureOrder = 1,
     this.referencedInText = false,
     this.placementStatus = 'unplaced',
+    this.figureId,
+    this.assetId,
+    this.originalFilename,
+    this.imageDimensions,
+    this.originalAssetReference,
+    this.figureType,
+    this.altText,
+    this.relatedSectionId,
+    this.placementAnchorId,
+    this.preferredWidth,
+    this.placementPriority = 'medium',
+    this.readingOrder,
+    this.figureGroupId,
+    this.panelLabel,
+    this.sourceProvenance = 'user_upload',
+    this.approvalStatus = 'pending',
+    this.analysisConfidence,
+    this.qualityWarnings,
   });
 
   final String id;
@@ -644,6 +771,24 @@ class StructuredFigurePayload {
   final int figureOrder;
   final bool referencedInText;
   final String placementStatus;
+  final String? figureId;
+  final String? assetId;
+  final String? originalFilename;
+  final Map<String, int>? imageDimensions;
+  final String? originalAssetReference;
+  final String? figureType;
+  final String? altText;
+  final String? relatedSectionId;
+  final String? placementAnchorId;
+  final String? preferredWidth;
+  final String placementPriority;
+  final int? readingOrder;
+  final String? figureGroupId;
+  final String? panelLabel;
+  final String sourceProvenance;
+  final String approvalStatus;
+  final double? analysisConfidence;
+  final List<String>? qualityWarnings;
 
   factory StructuredFigurePayload.fromJson(Map<String, Object?> json) {
     _requireKeys(
@@ -667,6 +812,24 @@ class StructuredFigurePayload {
         'figure_order',
         'referenced_in_text',
         'placement_status',
+        'figure_id',
+        'asset_id',
+        'original_filename',
+        'image_dimensions',
+        'original_asset_reference',
+        'figure_type',
+        'alt_text',
+        'related_section_id',
+        'placement_anchor_id',
+        'preferred_width',
+        'placement_priority',
+        'reading_order',
+        'figure_group_id',
+        'panel_label',
+        'source_provenance',
+        'approval_status',
+        'analysis_confidence',
+        'quality_warnings',
       },
     );
     return StructuredFigurePayload(
@@ -732,10 +895,35 @@ class StructuredFigurePayload {
               'assigned',
               'approved',
               'suggested',
+              'rejected',
               'unplaced',
               'omitted',
             ])
           : 'unplaced',
+      figureId: json['figure_id']?.toString(),
+      assetId: json['asset_id']?.toString(),
+      originalFilename: json['original_filename']?.toString(),
+      imageDimensions: json['image_dimensions'] is Map
+          ? (json['image_dimensions'] as Map).map(
+              (k, v) => MapEntry(k.toString(), (v as num).toInt()),
+            )
+          : null,
+      originalAssetReference: json['original_asset_reference']?.toString(),
+      figureType: json['figure_type']?.toString(),
+      altText: json['alt_text']?.toString(),
+      relatedSectionId: json['related_section_id']?.toString(),
+      placementAnchorId: json['placement_anchor_id']?.toString(),
+      preferredWidth: json['preferred_width']?.toString(),
+      placementPriority: json['placement_priority']?.toString() ?? 'medium',
+      readingOrder: (json['reading_order'] as num?)?.toInt(),
+      figureGroupId: json['figure_group_id']?.toString(),
+      panelLabel: json['panel_label']?.toString(),
+      sourceProvenance: json['source_provenance']?.toString() ?? 'user_upload',
+      approvalStatus: json['approval_status']?.toString() ?? 'pending',
+      analysisConfidence: (json['analysis_confidence'] as num?)?.toDouble(),
+      qualityWarnings: json['quality_warnings'] is List
+          ? (json['quality_warnings'] as List).map((e) => e.toString()).toList()
+          : null,
     );
   }
 
@@ -759,6 +947,24 @@ class StructuredFigurePayload {
     'figure_order': figureOrder,
     'referenced_in_text': referencedInText,
     'placement_status': placementStatus,
+    if (figureId != null) 'figure_id': figureId,
+    if (assetId != null) 'asset_id': assetId,
+    if (originalFilename != null) 'original_filename': originalFilename,
+    if (imageDimensions != null) 'image_dimensions': imageDimensions,
+    if (originalAssetReference != null) 'original_asset_reference': originalAssetReference,
+    if (figureType != null) 'figure_type': figureType,
+    if (altText != null) 'alt_text': altText,
+    if (relatedSectionId != null) 'related_section_id': relatedSectionId,
+    if (placementAnchorId != null) 'placement_anchor_id': placementAnchorId,
+    if (preferredWidth != null) 'preferred_width': preferredWidth,
+    'placement_priority': placementPriority,
+    if (readingOrder != null) 'reading_order': readingOrder,
+    if (figureGroupId != null) 'figure_group_id': figureGroupId,
+    if (panelLabel != null) 'panel_label': panelLabel,
+    'source_provenance': sourceProvenance,
+    'approval_status': approvalStatus,
+    if (analysisConfidence != null) 'analysis_confidence': analysisConfidence,
+    if (qualityWarnings != null) 'quality_warnings': qualityWarnings,
   };
 }
 
@@ -773,6 +979,9 @@ class PaperPreferencesPayload {
     this.affiliations,
     this.figures,
     this.includeReviewNotesAppendix = false,
+    this.includeIndexTerms,
+    this.preprintOverlay,
+    this.publicationStatements,
   });
 
   final int targetWordCount;
@@ -784,6 +993,9 @@ class PaperPreferencesPayload {
   final List<AuthorAffiliationPayload>? affiliations;
   final List<StructuredFigurePayload>? figures;
   final bool includeReviewNotesAppendix;
+  final bool? includeIndexTerms;
+  final PreprintOverlayPayload? preprintOverlay;
+  final PublicationStatementsPayload? publicationStatements;
 
   factory PaperPreferencesPayload.fromJson(Map<String, Object?> json) {
     _requireKeys(
@@ -801,6 +1013,9 @@ class PaperPreferencesPayload {
         'affiliations',
         'figures',
         'include_review_notes_appendix',
+        'include_index_terms',
+        'preprint_overlay',
+        'publication_statements',
       },
     );
     final wordCount = _integer(json['target_word_count'], 'target_word_count');
@@ -851,6 +1066,17 @@ class PaperPreferencesPayload {
       affiliations: affiliations,
       figures: figures,
       includeReviewNotesAppendix: json['include_review_notes_appendix'] == true,
+      includeIndexTerms: json['include_index_terms'] is bool
+          ? (json['include_index_terms'] as bool)
+          : null,
+      preprintOverlay: json['preprint_overlay'] is Map
+          ? PreprintOverlayPayload.fromJson(Map<String, Object?>.from(json['preprint_overlay'] as Map))
+          : null,
+      publicationStatements: json['publication_statements'] is Map
+          ? PublicationStatementsPayload.fromJson(
+              Map<String, Object?>.from(json['publication_statements'] as Map),
+            )
+          : null,
     );
   }
 
@@ -861,6 +1087,9 @@ class PaperPreferencesPayload {
     'page_layout': pageLayout,
     'document_template': documentTemplate,
     if (includeReviewNotesAppendix) 'include_review_notes_appendix': true,
+    if (includeIndexTerms != null) 'include_index_terms': includeIndexTerms,
+    if (preprintOverlay != null) 'preprint_overlay': preprintOverlay!.toJson(),
+    if (publicationStatements != null) 'publication_statements': publicationStatements!.toJson(),
     if (authors != null) 'authors': authors!.map((a) => a.toJson()).toList(),
     if (affiliations != null) 'affiliations': affiliations!.map((a) => a.toJson()).toList(),
     if (figures != null) 'figures': figures!.map((f) => f.toJson()).toList(),
@@ -932,6 +1161,9 @@ class PaperDraftPayload {
     this.affiliations,
     this.figures,
     this.includeReviewNotesAppendix = false,
+    this.includeIndexTerms,
+    this.preprintOverlay,
+    this.publicationStatements,
   });
 
   final int schemaVersion;
@@ -949,6 +1181,9 @@ class PaperDraftPayload {
   final List<AuthorAffiliationPayload>? affiliations;
   final List<StructuredFigurePayload>? figures;
   final bool includeReviewNotesAppendix;
+  final bool? includeIndexTerms;
+  final PreprintOverlayPayload? preprintOverlay;
+  final PublicationStatementsPayload? publicationStatements;
 
   factory PaperDraftPayload.fromJson(Map<String, Object?> json) {
     _requireKeys(
@@ -972,6 +1207,9 @@ class PaperDraftPayload {
         'affiliations',
         'figures',
         'include_review_notes_appendix',
+        'include_index_terms',
+        'preprint_overlay',
+        'publication_statements',
       },
     );
     if (_integer(json['schema_version'], 'paper.schema_version') != 1) {
@@ -1035,6 +1273,17 @@ class PaperDraftPayload {
       affiliations: affiliations,
       figures: figures,
       includeReviewNotesAppendix: json['include_review_notes_appendix'] == true,
+      includeIndexTerms: json['include_index_terms'] is bool
+          ? (json['include_index_terms'] as bool)
+          : null,
+      preprintOverlay: json['preprint_overlay'] is Map
+          ? PreprintOverlayPayload.fromJson(Map<String, Object?>.from(json['preprint_overlay'] as Map))
+          : null,
+      publicationStatements: json['publication_statements'] is Map
+          ? PublicationStatementsPayload.fromJson(
+              Map<String, Object?>.from(json['publication_statements'] as Map),
+            )
+          : null,
     );
   }
 
@@ -1054,6 +1303,9 @@ class PaperDraftPayload {
     if (affiliations != null) 'affiliations': affiliations!.map((a) => a.toJson()).toList(),
     if (figures != null) 'figures': figures!.map((f) => f.toJson()).toList(),
     if (includeReviewNotesAppendix) 'include_review_notes_appendix': true,
+    if (includeIndexTerms != null) 'include_index_terms': includeIndexTerms,
+    if (preprintOverlay != null) 'preprint_overlay': preprintOverlay!.toJson(),
+    if (publicationStatements != null) 'publication_statements': publicationStatements!.toJson(),
   };
 
   PaperDraftPayload copyWith({
@@ -1072,6 +1324,9 @@ class PaperDraftPayload {
     List<AuthorAffiliationPayload>? affiliations,
     List<StructuredFigurePayload>? figures,
     bool? includeReviewNotesAppendix,
+    bool? includeIndexTerms,
+    PreprintOverlayPayload? preprintOverlay,
+    PublicationStatementsPayload? publicationStatements,
   }) => PaperDraftPayload(
     schemaVersion: schemaVersion ?? this.schemaVersion,
     title: title ?? this.title,
@@ -1088,6 +1343,9 @@ class PaperDraftPayload {
     affiliations: affiliations ?? this.affiliations,
     figures: figures ?? this.figures,
     includeReviewNotesAppendix: includeReviewNotesAppendix ?? this.includeReviewNotesAppendix,
+    includeIndexTerms: includeIndexTerms ?? this.includeIndexTerms,
+    preprintOverlay: preprintOverlay ?? this.preprintOverlay,
+    publicationStatements: publicationStatements ?? this.publicationStatements,
   );
 }
 

@@ -14,6 +14,10 @@ from resbud_api.providers.base import (
     ResearchBrief,
     SectionRegenerationInput,
 )
+from resbud_api.services.manuscript_sanitizer import (
+    sanitize_manuscript_text,
+    strip_source_instructions,
+)
 
 SECTION_SYSTEM_INSTRUCTIONS = """You are an expert scientific researcher and senior academic author.
 Write an exhaustive, rigorous, deeply developed, multi-paragraph academic section for a peer-reviewed research paper.
@@ -33,9 +37,12 @@ ACADEMIC RIGOR & DEPTH INVARIANTS:
    * Base all factual claims, metrics, and experimental numbers strictly on supplied research evidence.
    * Never invent fabricated empirical numbers, synthetic benchmarks, or falsified datasets.
    * If specific empirical findings or laboratory parameters were absent from the source material for this section,
-     include an explicit notice in the text:
-     "[Note: Specific <experimental results / methodology details / dataset / limitations> were not provided in the source document. Insert your verified empirical findings and technical parameters here.]"
+     state that limitation in formal academic prose (for example, "The available evidence does not report measured
+     values for this quantity; the analysis therefore specifies the evaluation protocol required to obtain them.")
      and set state to "needs_input".
+   * Never emit bracketed placeholders, notes to the author, revision instructions, editorial commentary, or any
+     meta-text about the generation process. The manuscript must read as finished academic prose even when it
+     explicitly discloses missing evidence.
    * For sections with provided empirical evidence, set state to "draft".
 
 4. Academic Section Norms:
@@ -164,9 +171,10 @@ def get_section_academic_directives(
                 "section_type": "results",
                 "academic_purpose": "Explicitly disclose that experiments were not performed, outline analytical expectations, and flag for researcher input.",
                 "mandatory_elements": [
-                    "Explicit declaration that empirical experiments have not been conducted.",
+                    "Explicit declaration that empirical experiments were not conducted.",
                     "Analytical framework or anticipated empirical outcomes based on methodology.",
-                    "Mandatory insertion notice: '[Note: Specific experimental results were not provided in the source document. Insert your verified empirical findings and technical parameters here.]'",
+                    "A formal prose disclosure that measured results are unavailable; never a bracketed placeholder "
+                    "or an instruction to the author.",
                 ],
                 "style_invariants": [
                     "Set section state to 'needs_input'.",
@@ -304,7 +312,7 @@ def build_section_prompt(
                 else "Establish authoritative scientific context, research questions, and explicit contributions."
             ),
         },
-        "source_research_notes": brief.source_draft[:12000],
+        "source_research_notes": strip_source_instructions(brief.source_draft)[:12000],
     }
 
     return GenerationPrompt(
@@ -380,19 +388,19 @@ async def execute_section_generation(
         raise ValueError(f"Provider {type(provider)} does not support section generation.")
 
     # 2. Sanitize and validate returned PaperSection
-    content = str(data.get("content") or "").strip()
+    raw_content = str(data.get("content") or "").strip()
+    content, _ = sanitize_manuscript_text(raw_content)
+    content = content.strip()
     if not content:
-        raise ValueError(f"Provider returned empty content for section {section.id}")
+        raise ValueError(
+            f"Provider returned empty or instruction-only content for section {section.id}"
+        )
 
     raw_state = str(
         data.get("state") or ("needs_input" if section.requires_input_notice else "draft")
     ).lower()
     valid_state = raw_state if raw_state in {"draft", "needs_input", "not_applicable"} else "draft"
-    if section.requires_input_notice and "[Note:" not in content:
-        content = (
-            f"{content}\n\n[Note: Specific experimental findings and technical parameters were not "
-            f"fully detailed in the source document. Insert your verified data here.]"
-        )
+    if section.requires_input_notice:
         valid_state = "needs_input"
 
     return PaperSection(
