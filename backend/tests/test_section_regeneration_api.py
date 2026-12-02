@@ -70,7 +70,8 @@ def test_success_returns_only_a_targeted_preview_and_integrity_warnings() -> Non
     body = response.json()
     assert set(body) == {"schema_version", "section", "review_warnings"}
     assert body["section"]["id"] == "results"
-    assert body["section"]["content"] == "[PROVIDE RESULTS DETAILS]"
+    assert "No measured results were supplied" in body["section"]["content"]
+    assert "[PROVIDE" not in body["section"]["content"]
     assert body["section"]["state"] == "needs_input"
     assert {warning["code"] for warning in body["review_warnings"]} >= {
         "MISSING_RESULTS",

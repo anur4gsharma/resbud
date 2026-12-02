@@ -11,6 +11,7 @@ from resbud_api.domain.manuscript_plan import (
     PlannedSubsection,
 )
 from resbud_api.providers.base import ResearchBrief
+from resbud_api.services.provenance import assess_provenance
 from resbud_api.services.section_allocation import compute_adaptive_section_budgets
 
 
@@ -146,21 +147,46 @@ def _synthesize_abstract(brief: ResearchBrief, target_words: int) -> str:
     has_results = brief.project.results_status == "provided" and bool(
         brief.project.results and brief.project.results.strip()
     )
+    assessment = assess_provenance(brief)
+    is_measured = assessment.results in ("measured", "user_supplied")
     if has_results and brief.project.results:
         clean_res = _lowercase_clause_start(brief.project.results.strip().rstrip(". "))
-        findings_clause = f"Empirical findings indicate that {clean_res}."
+        if is_measured:
+            findings_clause = f"Empirical findings indicate that {clean_res}."
+        elif assessment.results == "simulated":
+            findings_clause = f"Simulation results indicate that {clean_res}."
+        else:
+            findings_clause = f"The supplied material reports that {clean_res}."
     else:
         findings_clause = (
-            "Although empirical benchmarking experiments remain proposed without collected evaluation data, "
-            "the protocol formalizes standardized baseline controls, evaluation metrics, and operational boundaries."
+            "No empirical evaluation data were collected; the study instead specifies a "
+            "reproducible protocol with standardized baseline controls, evaluation metrics, and "
+            "operational boundaries."
+        )
+
+    if is_measured:
+        evaluation_clause = (
+            f"Through {method[:900]}, we examine operational behavior, systematic failure modes, and "
+            "statistical indicators under controlled experimental conditions."
+        )
+        significance_clause = (
+            "these results provide verifiable insights and establish foundational guidance for "
+            "subsequent methodological refinement and reproducible scientific deployment."
+        )
+    else:
+        evaluation_clause = (
+            "The study defines the evaluation protocol, measurement instruments, and boundary "
+            "conditions required to test the stated hypotheses reproducibly."
+        )
+        significance_clause = (
+            "the resulting protocol establishes a foundation for subsequent empirical evaluation "
+            "and reproducible methodological refinement."
         )
 
     abstract = (
         f"This study investigates whether {question[:1000]} within the context of {field[:200]}. Addressing key challenges in "
-        f"{title.lower()[:300]}, we present {contribution[:900]}. Through {method[:900]}, we examine operational behavior, "
-        f"systematic failure modes, and statistical indicators under controlled experimental conditions. {findings_clause[:500]} "
-        f"Although {limitations[:400]} introduce boundary conditions for deployment, these findings "
-        f"provide verifiable insights and foundational guidance for subsequent methodological refinement and reproducible scientific deployment."
+        f"{title.lower()[:300]}, we present {contribution[:900]}. {evaluation_clause} {findings_clause[:500]} "
+        f"Although {limitations[:400]} introduce boundary conditions for deployment, {significance_clause}"
     )
     if len(abstract) > 4000:
         abstract = abstract[:3997].rstrip() + "..."

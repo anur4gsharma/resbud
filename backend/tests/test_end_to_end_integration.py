@@ -156,8 +156,16 @@ def test_backend_end_to_end_vertical_slice_generation_to_docx_parsing() -> None:
     for para in replacement_section["content"].split("\n\n"):
         if para.strip():
             assert para.strip() in full_text
-    assert "References" in full_text
-    assert "Vaswani, A." in full_text
+    # Supplied references that are never cited are retained in metadata but filtered from the
+    # rendered bibliography, so the export must not present an orphan reference list.
+    assert "References" not in full_text
+    assert "Vaswani, A." not in full_text
+    assert any(
+        "never cited" in warning["message"].lower()
+        or "not cited" in warning["message"].lower()
+        or "no numeric citations" in warning["message"].lower()
+        for warning in gen_data["review_warnings"]
+    )
 
 
 def test_backend_error_boundaries_and_rejections() -> None:

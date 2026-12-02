@@ -79,10 +79,11 @@ measured results, dataset specifications, or limitations required for any reques
   scientific domain knowledge.
 - Do NOT invent or hallucinate fabricated empirical figures, numbers, or specific lab protocols.
 - In any section where specific empirical findings, experimental methods, datasets, or limitations
-  are absent from the source document, leave an explicit message/notice indicating this:
-  "[Note: Specific <experimental results / methodology details / dataset / limitations> were not
-  provided in the source document. Insert your verified empirical findings and technical
-  parameters here.]"
+  are absent from the source document, state that limitation in formal academic prose, for
+  example: "The available evidence does not report measured values for this quantity, so the
+  following analysis specifies the evaluation protocol required to obtain them."
+- Never emit bracketed notes, placeholders, instructions to the author, or meta-text about the
+  generation process. Write finished academic prose even when disclosing missing evidence.
 - Set that section's state to "needs_input". Sections whose core empirical and analytical content
   was supplied in the source document must have state "draft".
 - Add an appropriate review_warning (e.g., MISSING_METHOD, MISSING_RESULTS,

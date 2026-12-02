@@ -201,7 +201,10 @@ class FakeProvider:
         return {
             "schema_version": 1,
             "title": project.title,
-            "abstract": "[DRAFT ABSTRACT: synthesize only supplied material; verify before use.]",
+            "abstract": (
+                "This study examines the research question supplied by the author and reports only the "
+                "evidence contained in the provided source material."
+            ),
             "keywords": [],
             "sections": [section.model_dump(mode="json") for section in sections],
             "references": [reference.model_dump(mode="json") for reference in brief.references],
@@ -301,23 +304,31 @@ def _generate_academic_section_content(
         or "related" in norm_heading
         or "literature" in norm_heading
     ):
-        ref_markers = re.findall(r"\[(ref_[a-zA-Z0-9_\-]+)\]", str(relevant_refs)) or ["ref_1"]
-        mid = max(1, len(ref_markers) // 2)
+        ref_markers = re.findall(r"\[(ref_[a-zA-Z0-9_\-]+)\]", str(relevant_refs))
+        if not ref_markers and isinstance(relevant_refs, list):
+            ref_markers = [
+                str(item.get("id"))
+                for item in relevant_refs
+                if isinstance(item, dict) and item.get("id")
+            ]
+        mid = max(1, len(ref_markers) // 2) if ref_markers else 0
         ref_cite1 = ", ".join(f"[{r}]" for r in ref_markers[:mid])
         ref_cite2 = (
             ", ".join(f"[{r}]" for r in ref_markers[mid:]) if len(ref_markers) > 1 else ref_cite1
         )
+        cite_clause1 = f", as examined in {ref_cite1}," if ref_cite1 else ""
+        cite_clause2 = f", including {ref_cite2}," if ref_cite2 else ""
         p1 = (
             "### Thematic Survey of Contemporary Paradigms\n\n"
             f"Prior literature addressing {title.lower()} is broadly partitioned into two distinct methodological paradigms: "
-            f"static indexing mechanisms and dynamic parametric modeling. Foundational approaches, as examined in {ref_cite1}, "
+            f"static indexing mechanisms and dynamic parametric modeling. Foundational approaches{cite_clause1} "
             "established essential analytical bounds on information retrieval and classification latency under constrained "
             "resource budgets. However, these paradigms frequently demonstrate significant performance degradation when "
             "confronted with nuanced contextual stipulations or distributional drift."
         )
         p2 = (
             "### Comparative Analysis and Methodological Limitations\n\n"
-            f"In contrast to conventional heuristics, contemporary dense representation techniques, including {ref_cite2}, "
+            f"In contrast to conventional heuristics, contemporary dense representation techniques{cite_clause2} "
             "aim to preserve topological manifold structures across high-dimensional latent spaces. Nonetheless, existing "
             "comparative analyses demonstrate that citation presence is frequently conflated with genuine factual entailment. "
             "Our proposed framework directly addresses this methodological discrepancy by introducing decoupled verification "
@@ -378,8 +389,8 @@ def _generate_academic_section_content(
                 "suites. In this project iteration, empirical laboratory experiments were not conducted, and measured experimental "
                 "outcomes were not provided in the source documentation.\n\n"
                 "Based on theoretical system modeling, the proposed architecture is analytically projected to enhance factual correctness "
-                "across high-variance evaluation distributions while maintaining bounded computational latency.\n\n"
-                "[Note: Specific experimental results were not provided in the source document. Insert your verified empirical findings and technical parameters here.]"
+                "across high-variance evaluation distributions while maintaining bounded computational latency. These projections are "
+                "hypotheses derived from the stated design and do not constitute measured empirical findings."
             )
             paragraphs.append(p1)
         else:
@@ -888,5 +899,25 @@ def _section_content(
             return content, "draft"
         if status == "not_applicable":
             return "", "not_applicable"
-        return f"[PROVIDE {label.upper()} DETAILS]", "needs_input"
-    return "[DRAFT FROM SUPPLIED MATERIALS; VERIFY ALL CLAIMS]", "needs_input"
+        limitations_prose = {
+            "methodology": (
+                "The methodological protocol is not fully specified in the supplied source material. "
+                "The analysis therefore describes the study design only at the level the available evidence "
+                "supports and identifies the procedural details that require author confirmation."
+            ),
+            "results": (
+                "No measured results were supplied for this study. The analysis therefore reports no empirical "
+                "values and specifies the evaluation protocol required to obtain them."
+            ),
+            "limitations": (
+                "The supplied source material does not document explicit limitations. The discussion therefore "
+                "identifies the boundary conditions that follow from the stated scope rather than asserting "
+                "unverified failure modes."
+            ),
+        }
+        return limitations_prose[label], "needs_input"
+    return (
+        "The supplied materials do not contain enough evidence to fully develop this section. "
+        "The discussion is limited to the claims that the source directly supports.",
+        "needs_input",
+    )

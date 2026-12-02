@@ -59,7 +59,7 @@ def test_export_returns_reopenable_docx_in_paper_order_with_safe_headers() -> No
         "Keywords",
         "workflow, evaluation",
         "1. Results",
-        "[INSERT EXPERIMENTAL RESULTS]",
+        "No measured results were supplied for this study. The analysis therefore reports no empirical values and specifies the evaluation protocol required to obtain them.",
         "2. Introduction",
         "A draft section.",
         "References",

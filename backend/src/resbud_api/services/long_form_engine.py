@@ -31,6 +31,8 @@ from resbud_api.services.figure_distributor import distribute_and_reindex_figure
 from resbud_api.services.figure_planner import plan_figure_placements
 from resbud_api.services.integrity import has_meaningful_content, run_integrity_checks
 from resbud_api.services.manuscript_planner import create_manuscript_plan
+from resbud_api.services.manuscript_validator import validate_manuscript
+from resbud_api.services.provenance import ensure_provenance_disclosures
 from resbud_api.services.reference_engine import process_manuscript_citations_and_bibliography
 from resbud_api.services.section_generator import (
     build_section_prompt,
@@ -67,16 +69,26 @@ def _map_provider_exception_status(exc: Exception) -> int:
     return 502
 
 
-def _create_fallback_section(section_plan: PlannedSection, error_message: str) -> PaperSection:
-    """Construct an informative fallback section when provider generation encounters an interruption."""
-    subsections_text = "\n".join(
-        f"### {sub.title}\n{sub.purpose}\n" for sub in section_plan.subsections
+def _create_fallback_section(section_plan: PlannedSection, _error_message: str) -> PaperSection:
+    """Construct a neutral, self-contained section when provider generation is interrupted.
+
+    The fallback never exposes provider errors, editor instructions, or bracketed placeholders to the
+    manuscript. It states only the scope that the section was planned to cover and marks the section
+    state so the client can request regeneration.
+    """
+    subsection_scope = "; ".join(sub.title for sub in section_plan.subsections if sub.title)
+    scope_sentence = (
+        f" The analysis is organized around {subsection_scope}."
+        if subsection_scope
+        else ""
     )
+    purpose = section_plan.purpose.strip().rstrip(".")
+    if len(purpose) >= 2 and purpose[0].isupper() and purpose[1].islower():
+        purpose = purpose[0].lower() + purpose[1:]
     fallback_content = (
-        f"This section is planned to cover: {section_plan.purpose}\n\n"
-        f"{subsections_text}\n\n"
-        f"[Note: Section generation encountered a provider interruption ({error_message}). "
-        f"Use the 'Regenerate Section' tool in the editor to synthesize this section.]"
+        f"This section addresses {purpose}.{scope_sentence} "
+        "The discussion is limited to the evidence available at the time of preparation, and no "
+        "empirical values are asserted beyond that evidence."
     )
     return PaperSection(
         id=section_plan.id,
@@ -247,14 +259,28 @@ async def generate_long_form_manuscript(
     paper, eq_warnings = process_manuscript_equations(paper)
     failure_warnings.extend(eq_warnings)
 
+    paper, provenance_warnings = ensure_provenance_disclosures(paper, brief)
+    failure_warnings.extend(provenance_warnings)
+
+    # Recompute final word counts after sanitization and provenance disclosure.
+    words_per_section = {s.id: count_words(s.content) for s in paper.sections}
+    generated_words = sum(words_per_section.values()) + count_words(paper.abstract)
+    approx_output_tokens = int(generated_words * 1.35)
+
     if not has_meaningful_content(paper):
         raise ResbudError(502)
 
     # Stage 4: Research Integrity & Completion Review Warnings
     integrity_warnings = run_integrity_checks(brief, paper, provider_name)
+    validation_report = validate_manuscript(paper, brief)
+    if validation_report.blocking:
+        # A manuscript with a blocking validation finding is never complete or publication-ready.
+        completion_status = "partially_complete"
     completion_msg = (
         f"Manuscript Completion: [{completion_status.upper()}]. "
-        f"Generated {generated_words} of {requested_words} requested words across {len(assembled_sections)} sections."
+        f"Generated {generated_words} of {requested_words} requested words across {len(assembled_sections)} sections. "
+        f"Validation: {validation_report.blocking_count} blocking, "
+        f"{validation_report.warning_count} warning, {validation_report.info_count} informational finding(s)."
     )
     if evidence_restrictions:
         restriction_snippet = evidence_restrictions[0].strip()
@@ -274,7 +300,13 @@ async def generate_long_form_manuscript(
         section_id=None,
     )
 
-    raw_warnings = [completion_warning] + list(paper.review_warnings) + integrity_warnings + failure_warnings
+    raw_warnings = (
+        [completion_warning]
+        + list(paper.review_warnings)
+        + integrity_warnings
+        + failure_warnings
+        + validation_report.to_review_warnings()
+    )
     seen_warn_keys: set[tuple[str, str | None, str]] = set()
     severity_rank = {"critical": 0, "warning": 1, "info": 2}
     deduped_warnings: list[ReviewWarning] = []

@@ -7,11 +7,13 @@ from pydantic import ValidationError
 
 from resbud_api.core.errors import ResbudError
 from resbud_api.domain.models import (
+    CompletionStatus,
     GenerationMeta,
     GenerationRequest,
     GenerationResponse,
     PaperDraft,
     PaperSection,
+    ReviewWarning,
     SectionRegenerationRequest,
     SectionRegenerationResponse,
 )
@@ -26,10 +28,20 @@ from resbud_api.providers.base import (
 from resbud_api.services.figure_distributor import distribute_and_reindex_figures
 from resbud_api.services.integrity import has_meaningful_content, run_integrity_checks
 from resbud_api.services.long_form_engine import generate_long_form_manuscript
+from resbud_api.services.manuscript_sanitizer import (
+    sanitize_manuscript_text,
+    sanitize_paper_draft,
+)
+from resbud_api.services.manuscript_validator import (
+    validate_generated_section,
+    validate_manuscript,
+)
 from resbud_api.services.prompt_builder import (
     build_generation_input,
     build_section_regeneration_input,
 )
+from resbud_api.services.provenance import ensure_provenance_disclosures
+from resbud_api.services.section_validator import count_words
 
 
 def normalize_research_brief(request: GenerationRequest) -> ResearchBrief:
@@ -80,15 +92,16 @@ async def generate_paper(
     except (json.JSONDecodeError, TypeError, ValidationError) as exc:
         raise ResbudError(502) from exc
 
-    if not has_meaningful_content(paper):
-        raise ResbudError(502)
     if paper.references != list(brief.references):
         raise ResbudError(502)
 
-    warnings = run_integrity_checks(brief, paper, provider_result.provider_name)
+    # Provider output is untrusted: strip internal instructions and placeholders before quality checks.
+    paper, _removed = sanitize_paper_draft(paper)
+    if not has_meaningful_content(paper):
+        raise ResbudError(502)
+
     paper = paper.model_copy(
         update={
-            "review_warnings": warnings,
             "page_layout": request.preferences.page_layout,
             "document_template": getattr(request.preferences, "document_template", "default"),
             "authors": getattr(request.preferences, "authors", None),
@@ -98,7 +111,39 @@ async def generate_paper(
     )
     if paper.figures:
         paper = distribute_and_reindex_figures(paper)
-    warnings = list(paper.review_warnings)
+
+    paper, provenance_warnings = ensure_provenance_disclosures(paper, brief)
+    integrity_warnings = run_integrity_checks(brief, paper, provider_result.provider_name)
+    validation_report = validate_manuscript(paper, brief)
+
+    words_per_section = {section.id: count_words(section.content) for section in paper.sections}
+    generated_words = sum(words_per_section.values()) + count_words(paper.abstract)
+    requested_words = request.preferences.target_word_count
+    missing_sections = [
+        section.id for section in paper.sections if section.state == "needs_input"
+    ]
+
+    if validation_report.blocking:
+        completion_status: CompletionStatus = "partially_complete"
+    elif missing_sections:
+        completion_status = "evidence_constrained"
+    elif generated_words < int(requested_words * 0.75):
+        completion_status = "under_generated"
+    else:
+        completion_status = "completed"
+
+    warnings = list(paper.review_warnings) + integrity_warnings + provenance_warnings
+    warnings += validation_report.to_review_warnings()
+    seen: set[tuple[str, str | None, str]] = set()
+    deduped = []
+    for warning in warnings:
+        key = (warning.code, warning.section_id, warning.message)
+        if key not in seen:
+            seen.add(key)
+            deduped.append(warning)
+    warnings = deduped[:100]
+    paper = paper.model_copy(update={"review_warnings": warnings})
+
     try:
         return GenerationResponse(
             schema_version=1,
@@ -111,6 +156,12 @@ async def generate_paper(
                 duration_ms=provider_result.duration_ms,
                 input_tokens=provider_result.input_tokens,
                 output_tokens=provider_result.output_tokens,
+                requested_words=requested_words,
+                generated_words=generated_words,
+                words_per_section=words_per_section,
+                completion_status=completion_status,
+                missing_sections=missing_sections,
+                evidence_restrictions=None,
             ),
         )
     except ValidationError as exc:
@@ -147,6 +198,8 @@ async def regenerate_section(
     except (json.JSONDecodeError, TypeError, ValidationError) as exc:
         raise ResbudError(502) from exc
 
+    cleaned_content, _removed = sanitize_manuscript_text(section.content)
+    section = section.model_copy(update={"content": cleaned_content.strip()})
     if section.id != request.section_id or not section.content.strip():
         raise ResbudError(502)
     if section.state == "not_applicable":
@@ -156,6 +209,15 @@ async def regenerate_section(
         update={"sections": [section], "review_warnings": []}
     )
     warnings = run_integrity_checks(brief, integrity_context, provider_result.provider_name)
+    for finding in validate_generated_section(section):
+        warnings.append(
+            ReviewWarning(
+                code="GENERAL_REVIEW",
+                severity="critical",
+                message=f"Validation [BLOCKING] {finding.code}: {finding.message}"[:1000],
+                section_id=section.id,
+            )
+        )
     response = SectionRegenerationResponse(
         schema_version=1,
         section=section,
