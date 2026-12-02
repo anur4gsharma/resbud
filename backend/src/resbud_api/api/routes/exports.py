@@ -1,5 +1,9 @@
 """Paper document export endpoint."""
 
+import faulthandler
+import logging
+import sys
+import time
 from typing import Any
 
 from fastapi import APIRouter, Depends
@@ -11,6 +15,8 @@ from resbud_api.core.rate_limit import check_rate_limit
 from resbud_api.domain.models import PaperDraft
 from resbud_api.services.docx_export import DOCX_MEDIA_TYPE, export_paper_docx, safe_docx_filename
 from resbud_api.services.pdf_export import PDF_MEDIA_TYPE, export_paper_pdf, safe_pdf_filename
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/api/v1/exports",
@@ -100,11 +106,28 @@ async def export_pdf(
         if include_review_notes_appendix is not None
         else getattr(paper, "include_review_notes_appendix", False)
     )
-    content = export_paper_pdf(
-        paper,
-        layout=effective_layout,
-        include_review_notes_appendix=effective_notes,
-        template_id=effective_template,
+    t0 = time.monotonic()
+    logger.info(
+        "export_pdf start layout=%s template=%s sections=%d figures=%d",
+        effective_layout,
+        effective_template,
+        len(paper.sections),
+        len(paper.figures or []),
+    )
+    faulthandler.dump_traceback_later(15, repeat=True, file=sys.stderr)
+    try:
+        content = export_paper_pdf(
+            paper,
+            layout=effective_layout,
+            include_review_notes_appendix=effective_notes,
+            template_id=effective_template,
+        )
+    finally:
+        faulthandler.cancel_dump_traceback_later()
+    logger.info(
+        "export_pdf done bytes=%d elapsed=%.2fs",
+        len(content),
+        time.monotonic() - t0,
     )
     filename = safe_pdf_filename(paper.title)
     return Response(
