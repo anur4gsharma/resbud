@@ -11,8 +11,9 @@ import 'data/local_project_repository.dart';
 import 'features/auth/auth_session_dialog.dart';
 import 'features/export/docx_export_client.dart';
 import 'features/export/docx_file_saver.dart';
+import 'features/export/figure_export_resolver.dart';
 import 'features/generation/generation_api_client.dart';
-import 'features/generation/generation_models.dart';
+import 'features/paper_editor/manuscript_versions_page.dart';
 import 'features/paper_editor/paper_editor_page.dart';
 import 'features/project_input/project_input_page.dart';
 import 'import/source_document_importer.dart';
@@ -1253,9 +1254,35 @@ class _ProjectListPageState extends State<ProjectListPage>
                       'Version History',
                       style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.pop(ctx),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton.icon(
+                          onPressed: () async {
+                            Navigator.pop(ctx);
+                            final project = await widget.repository.getProject(manuscript.projectId);
+                            if (project == null || !mounted) return;
+                            await Navigator.of(context).push<void>(
+                              MaterialPageRoute(
+                                builder: (_) => ManuscriptVersionsPage(
+                                  project: project,
+                                  repository: widget.repository,
+                                  generationApi: widget.generationApi,
+                                  exportApi: widget.exportApi,
+                                  fileSaver: widget.fileSaver,
+                                ),
+                              ),
+                            );
+                            if (mounted) setState(_refresh);
+                          },
+                          icon: const Icon(Icons.open_in_new, size: 16),
+                          label: const Text('All Versions'),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -1284,7 +1311,9 @@ class _ProjectListPageState extends State<ProjectListPage>
                           ),
                         ),
                         title: Text('Version ${v.versionNumber} ${isCurrent ? "(Current)" : ""}'),
-                        subtitle: Text('${v.origin.name} · ${_dateLabel(v.createdAt)}'),
+                        subtitle: Text(
+                          '${v.generationType.label} · ${SavedManuscript.formatTemplateLabel(v.paperFormat)} · ${_dateLabel(v.createdAt)}',
+                        ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -1294,6 +1323,22 @@ class _ProjectListPageState extends State<ProjectListPage>
                                 _openManuscriptVersion(manuscript.projectId, v, PaperWorkspaceMode.document);
                               },
                               child: const Text('Preview'),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.description_outlined, size: 20),
+                              tooltip: 'Export Version ${v.versionNumber} as DOCX',
+                              onPressed: () {
+                                Navigator.pop(ctx);
+                                _exportManuscriptDocx(manuscript, version: v);
+                              },
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
+                              tooltip: 'Export Version ${v.versionNumber} as PDF',
+                              onPressed: () {
+                                Navigator.pop(ctx);
+                                _exportManuscriptPdf(manuscript, version: v);
+                              },
                             ),
                             if (!isCurrent)
                               IconButton(
@@ -1327,16 +1372,22 @@ class _ProjectListPageState extends State<ProjectListPage>
     );
   }
 
-  Future<void> _exportManuscriptDocx(SavedManuscript manuscript) async {
+  Future<void> _exportManuscriptDocx(SavedManuscript manuscript, {PaperVersion? version}) async {
     if (_isExporting) return;
+    final targetVersionId = version?.id ?? manuscript.id;
+    final targetVersionNumber = version?.versionNumber ?? manuscript.versionNumber;
     setState(() => _isExporting = true);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Exporting DOCX...')),
+      SnackBar(content: Text('Exporting Version $targetVersionNumber DOCX...')),
     );
     try {
-      final draft = PaperDraftPayload.fromJson(manuscript.rawPaper);
-      final response = await widget.exportApi.exportDocx(draft);
-      final filename = '${manuscript.paperTitle.replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_')}.docx';
+      final response = await exportPaperVersionDocx(
+        repository: widget.repository,
+        exportApi: widget.exportApi,
+        versionId: targetVersionId,
+      );
+      final safeBase = manuscript.paperTitle.replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_');
+      final filename = '${safeBase}_v$targetVersionNumber.docx';
       await widget.fileSaver.saveDocx(
         bytes: response.bytes,
         suggestedFilename: response.suggestedFilename.isNotEmpty ? response.suggestedFilename : filename,
@@ -1357,16 +1408,22 @@ class _ProjectListPageState extends State<ProjectListPage>
     }
   }
 
-  Future<void> _exportManuscriptPdf(SavedManuscript manuscript) async {
+  Future<void> _exportManuscriptPdf(SavedManuscript manuscript, {PaperVersion? version}) async {
     if (_isExporting) return;
+    final targetVersionId = version?.id ?? manuscript.id;
+    final targetVersionNumber = version?.versionNumber ?? manuscript.versionNumber;
     setState(() => _isExporting = true);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Exporting PDF...')),
+      SnackBar(content: Text('Exporting Version $targetVersionNumber PDF...')),
     );
     try {
-      final draft = PaperDraftPayload.fromJson(manuscript.rawPaper);
-      final response = await widget.exportApi.exportPdf(draft);
-      final filename = '${manuscript.paperTitle.replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_')}.pdf';
+      final response = await exportPaperVersionPdf(
+        repository: widget.repository,
+        exportApi: widget.exportApi,
+        versionId: targetVersionId,
+      );
+      final safeBase = manuscript.paperTitle.replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_');
+      final filename = '${safeBase}_v$targetVersionNumber.pdf';
       final savedPath = await widget.fileSaver.savePdf(
         bytes: response.bytes,
         suggestedFilename: response.suggestedFilename.isNotEmpty ? response.suggestedFilename : filename,

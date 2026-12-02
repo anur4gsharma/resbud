@@ -37,6 +37,14 @@ class _ConfigurableSaveRepo extends LocalProjectRepository {
     required Map<String, Object?> paper,
     required PaperVersionOrigin origin,
     Map<String, Object?>? metadata,
+    String? manuscriptId,
+    String? versionTitle,
+    String? generationStatus,
+    PaperGenerationType? generationType,
+    String? paperFormat,
+    String? citationStyle,
+    String? sourceRevisionId,
+    String? userDescription,
   }) async {
     if (saveDelay > Duration.zero) {
       await Future<void>.delayed(saveDelay);
@@ -51,6 +59,14 @@ class _ConfigurableSaveRepo extends LocalProjectRepository {
       paper: paper,
       origin: origin,
       metadata: metadata,
+      manuscriptId: manuscriptId,
+      versionTitle: versionTitle,
+      generationStatus: generationStatus,
+      generationType: generationType,
+      paperFormat: paperFormat,
+      citationStyle: citationStyle,
+      sourceRevisionId: sourceRevisionId,
+      userDescription: userDescription,
     );
   }
 }

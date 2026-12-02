@@ -8,10 +8,32 @@ import 'package:sqflite/sqflite.dart';
 import 'project_figure.dart';
 import 'project_image_storage.dart';
 
-const currentDatabaseSchemaVersion = 5;
+const currentDatabaseSchemaVersion = 6;
 const _databaseFileName = 'resbud_projects.sqlite';
 
 enum PaperVersionOrigin { generation, sectionAcceptance, manualEdit, import }
+
+enum PaperGenerationType {
+  initialGeneration,
+  fullRegeneration,
+  sourceUpdatedGeneration,
+  formatRegeneration,
+  sectionRegeneration,
+  manualRevision,
+  imported,
+}
+
+extension PaperGenerationTypeLabel on PaperGenerationType {
+  String get label => switch (this) {
+    PaperGenerationType.initialGeneration => 'Initial generation',
+    PaperGenerationType.fullRegeneration => 'Full regeneration',
+    PaperGenerationType.sourceUpdatedGeneration => 'Updated source generation',
+    PaperGenerationType.formatRegeneration => 'Format regeneration',
+    PaperGenerationType.sectionRegeneration => 'Section regeneration',
+    PaperGenerationType.manualRevision => 'Manual revision',
+    PaperGenerationType.imported => 'Imported manuscript',
+  };
+}
 
 class LocalProject {
   const LocalProject({
@@ -78,33 +100,93 @@ class PaperVersion {
     required this.createdAt,
     required this.origin,
     required this.metadata,
-  });
+    String? manuscriptId,
+    String? versionTitle,
+    this.generationStatus = 'completed',
+    PaperGenerationType? generationType,
+    String? paperFormat,
+    String? citationStyle,
+    this.sourceRevisionId,
+    this.userDescription,
+  }) : manuscriptId = manuscriptId ?? projectId,
+       versionTitle = versionTitle ?? '',
+       generationType =
+           generationType ??
+           (origin == PaperVersionOrigin.sectionAcceptance
+               ? PaperGenerationType.sectionRegeneration
+               : origin == PaperVersionOrigin.manualEdit
+                   ? PaperGenerationType.manualRevision
+                   : origin == PaperVersionOrigin.import
+                       ? PaperGenerationType.imported
+                       : (versionNumber == 1
+                           ? PaperGenerationType.initialGeneration
+                           : PaperGenerationType.fullRegeneration)),
+       paperFormat = paperFormat ?? 'default',
+       citationStyle = citationStyle ?? 'ieee';
 
   final String id;
   final String projectId;
+  final String manuscriptId;
   final int versionNumber;
+  final String versionTitle;
   final int schemaVersion;
   final Map<String, Object?> paper;
   final DateTime createdAt;
   final PaperVersionOrigin origin;
+  final String generationStatus;
+  final PaperGenerationType generationType;
+  final String paperFormat;
+  final String citationStyle;
+  final String? sourceRevisionId;
+  final String? userDescription;
   final Map<String, Object?>? metadata;
 
-  factory PaperVersion.fromRow(Map<String, Object?> row) => PaperVersion(
-    id: row['id']! as String,
-    projectId: row['project_id']! as String,
-    versionNumber: row['version_number']! as int,
-    schemaVersion: row['schema_version']! as int,
-    paper: Map<String, Object?>.from(
+  factory PaperVersion.fromRow(Map<String, Object?> row) {
+    final paperMap = Map<String, Object?>.from(
       jsonDecode(row['paper_json']! as String) as Map,
-    ),
-    createdAt: DateTime.parse(row['created_at']! as String).toUtc(),
-    origin: _originFromDatabase(row['origin']! as String),
-    metadata: row['metadata_json'] == null
+    );
+    final metaMap = row['metadata_json'] == null
         ? null
         : Map<String, Object?>.from(
             jsonDecode(row['metadata_json']! as String) as Map,
-          ),
-  );
+          );
+    final origin = _originFromDatabase(row['origin']! as String);
+    final versionNumber = row['version_number']! as int;
+    final projectId = row['project_id']! as String;
+    final titleFromPaper = (paperMap['title'] as String?)?.trim() ?? '';
+    final rowTitle = (row['version_title'] as String?)?.trim();
+    final rowGenType = row['generation_type'] as String?;
+    final rowFormat = (row['paper_format'] as String?)?.trim();
+    final rowCitation = (row['citation_style'] as String?)?.trim();
+    final rowStatus = (row['generation_status'] as String?)?.trim();
+
+    return PaperVersion(
+      id: row['id']! as String,
+      projectId: projectId,
+      manuscriptId: (row['manuscript_id'] as String?) ?? projectId,
+      versionNumber: versionNumber,
+      versionTitle: (rowTitle != null && rowTitle.isNotEmpty) ? rowTitle : titleFromPaper,
+      schemaVersion: row['schema_version']! as int,
+      paper: paperMap,
+      createdAt: DateTime.parse(row['created_at']! as String).toUtc(),
+      origin: origin,
+      generationStatus: (rowStatus != null && rowStatus.isNotEmpty)
+          ? rowStatus
+          : ((metaMap?['completion_status'] as String?) ?? 'completed'),
+      generationType: rowGenType != null
+          ? _generationTypeFromDatabase(rowGenType)
+          : _inferGenerationType(origin: origin, versionNumber: versionNumber),
+      paperFormat: (rowFormat != null && rowFormat.isNotEmpty)
+          ? rowFormat
+          : ((paperMap['document_template'] as String?) ?? 'default'),
+      citationStyle: (rowCitation != null && rowCitation.isNotEmpty)
+          ? rowCitation
+          : ((paperMap['citation_style'] as String?) ?? 'ieee'),
+      sourceRevisionId: row['source_revision_id'] as String?,
+      userDescription: row['user_description'] as String?,
+      metadata: metaMap,
+    );
+  }
 }
 
 /// Represents a consolidated view of a generated, saved manuscript across projects.
@@ -569,7 +651,14 @@ class LocalProjectRepository {
     if (rows.isNotEmpty) {
       final key = rows.first['storage_key'] as String?;
       if (key != null && key.isNotEmpty) {
-        await imageStorage.deleteImage(key);
+        // Preserve figure binary assets still referenced by immutable historical versions.
+        final referencedByHistory = await _database.rawQuery(
+          'SELECT 1 FROM paper_versions WHERE project_id = ? AND paper_json LIKE ? LIMIT 1',
+          [projectId, '%$key%'],
+        );
+        if (referencedByHistory.isEmpty) {
+          await imageStorage.deleteImage(key);
+        }
       }
     }
     await _database.delete(
@@ -579,18 +668,68 @@ class LocalProjectRepository {
     );
   }
 
+  /// Computes a stable deterministic source-input revision identifier from project context,
+  /// source draft, and figure storage keys/captions.
+  static String computeSourceRevisionId({
+    required String sourceDraft,
+    required Map<String, Object?> projectContext,
+    List<String> figureFingerprints = const <String>[],
+  }) {
+    final sortedFigs = List<String>.from(figureFingerprints)..sort();
+    final canonical = jsonEncode({
+      'source_draft': sourceDraft,
+      'project_context': projectContext,
+      'figures': sortedFigs,
+    });
+    var h1 = 0x811c9dc5;
+    var h2 = 0x01000193;
+    for (final unit in canonical.codeUnits) {
+      h1 ^= unit;
+      h1 = (h1 * 0x01000193) & 0xffffffff;
+      h2 ^= (unit + h1) & 0xff;
+      h2 = (h2 * 0x811c9dc5) & 0xffffffff;
+    }
+    return 'rev_${h1.toRadixString(16).padLeft(8, '0')}${h2.toRadixString(16).padLeft(8, '0')}';
+  }
+
   Future<PaperVersion> savePaperVersion({
     required String projectId,
     required int schemaVersion,
     required Map<String, Object?> paper,
     required PaperVersionOrigin origin,
     Map<String, Object?>? metadata,
+    String? manuscriptId,
+    String? versionTitle,
+    String? generationStatus,
+    PaperGenerationType? generationType,
+    String? paperFormat,
+    String? citationStyle,
+    String? sourceRevisionId,
+    String? userDescription,
   }) async {
     final paperJson = jsonEncode(paper);
     final metadataJson = metadata == null ? null : jsonEncode(metadata);
     final id = _idGenerator();
     final createdAt = _clock().toUtc().toIso8601String();
+    final effectiveManuscriptId = (manuscriptId != null && manuscriptId.trim().isNotEmpty)
+        ? manuscriptId.trim()
+        : projectId;
+    final paperTitle = (paper['title'] as String?)?.trim() ?? '';
+    final effectiveTitle = (versionTitle != null && versionTitle.trim().isNotEmpty)
+        ? versionTitle.trim()
+        : paperTitle;
+    final effectiveStatus = (generationStatus != null && generationStatus.trim().isNotEmpty)
+        ? generationStatus.trim()
+        : ((metadata?['completion_status'] as String?) ?? 'completed');
+    final effectiveFormat = (paperFormat != null && paperFormat.trim().isNotEmpty)
+        ? paperFormat.trim()
+        : ((paper['document_template'] as String?) ?? 'default');
+    final effectiveCitationStyle = (citationStyle != null && citationStyle.trim().isNotEmpty)
+        ? citationStyle.trim()
+        : ((paper['citation_style'] as String?) ?? 'ieee');
+
     late final int versionNumber;
+    late final PaperGenerationType effectiveGenType;
 
     await _database.transaction((transaction) async {
       final project = await transaction.query(
@@ -608,14 +747,24 @@ class LocalProjectRepository {
         ),
       );
       versionNumber = (maximum ?? 0) + 1;
+      effectiveGenType =
+          generationType ?? _inferGenerationType(origin: origin, versionNumber: versionNumber);
       await transaction.insert('paper_versions', {
         'id': id,
         'project_id': projectId,
+        'manuscript_id': effectiveManuscriptId,
         'version_number': versionNumber,
+        'version_title': effectiveTitle,
         'schema_version': schemaVersion,
         'paper_json': paperJson,
         'created_at': createdAt,
         'origin': _originToDatabase(origin),
+        'generation_status': effectiveStatus,
+        'generation_type': _generationTypeToDatabase(effectiveGenType),
+        'paper_format': effectiveFormat,
+        'citation_style': effectiveCitationStyle,
+        'source_revision_id': sourceRevisionId,
+        'user_description': userDescription,
         'metadata_json': metadataJson,
       });
       final changed = await transaction.update(
@@ -630,11 +779,19 @@ class LocalProjectRepository {
     return PaperVersion(
       id: id,
       projectId: projectId,
+      manuscriptId: effectiveManuscriptId,
       versionNumber: versionNumber,
+      versionTitle: effectiveTitle,
       schemaVersion: schemaVersion,
       paper: Map<String, Object?>.from(jsonDecode(paperJson) as Map),
       createdAt: DateTime.parse(createdAt).toUtc(),
       origin: origin,
+      generationStatus: effectiveStatus,
+      generationType: effectiveGenType,
+      paperFormat: effectiveFormat,
+      citationStyle: effectiveCitationStyle,
+      sourceRevisionId: sourceRevisionId,
+      userDescription: userDescription,
       metadata: metadataJson == null
           ? null
           : Map<String, Object?>.from(jsonDecode(metadataJson) as Map),
@@ -687,9 +844,16 @@ class LocalProjectRepository {
     final target = PaperVersion.fromRow(rows.single);
     return savePaperVersion(
       projectId: projectId,
+      manuscriptId: target.manuscriptId,
       schemaVersion: target.schemaVersion,
       paper: target.paper,
       origin: PaperVersionOrigin.manualEdit,
+      generationStatus: 'restored',
+      generationType: PaperGenerationType.manualRevision,
+      paperFormat: target.paperFormat,
+      citationStyle: target.citationStyle,
+      sourceRevisionId: target.sourceRevisionId,
+      userDescription: 'Restored from Version ${target.versionNumber}',
       metadata: {
         'restored_from_version_number': target.versionNumber,
         'restored_from_version_id': target.id,
@@ -1061,11 +1225,19 @@ class LocalProjectRepository {
       CREATE TABLE paper_versions (
         id TEXT PRIMARY KEY NOT NULL,
         project_id TEXT NOT NULL,
+        manuscript_id TEXT,
         version_number INTEGER NOT NULL CHECK (version_number > 0),
+        version_title TEXT,
         schema_version INTEGER NOT NULL CHECK (schema_version > 0),
         paper_json TEXT NOT NULL,
         created_at TEXT NOT NULL,
         origin TEXT NOT NULL CHECK (origin IN ('generation', 'section_acceptance', 'manual_edit', 'import')),
+        generation_status TEXT NOT NULL DEFAULT 'completed',
+        generation_type TEXT NOT NULL DEFAULT 'initial_generation',
+        paper_format TEXT NOT NULL DEFAULT 'default',
+        citation_style TEXT NOT NULL DEFAULT 'ieee',
+        source_revision_id TEXT,
+        user_description TEXT,
         metadata_json TEXT,
         UNIQUE (project_id, version_number),
         FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
@@ -1225,6 +1397,60 @@ class LocalProjectRepository {
       await db.update('database_meta', {'schema_version': 5}, where: 'id = 1');
       version = 5;
     }
+    if (version == 5) {
+      final pvInfo = await db.rawQuery("PRAGMA table_info('paper_versions')");
+      final existingPvCols = pvInfo
+          .map((row) => row['name'] as String?)
+          .whereType<String>()
+          .toSet();
+      const missingPvColsV6 = <String, String>{
+        'manuscript_id': 'TEXT',
+        'version_title': 'TEXT',
+        'generation_status': "TEXT NOT NULL DEFAULT 'completed'",
+        'generation_type': "TEXT NOT NULL DEFAULT 'initial_generation'",
+        'paper_format': "TEXT NOT NULL DEFAULT 'default'",
+        'citation_style': "TEXT NOT NULL DEFAULT 'ieee'",
+        'source_revision_id': 'TEXT',
+        'user_description': 'TEXT',
+      };
+      for (final entry in missingPvColsV6.entries) {
+        if (!existingPvCols.contains(entry.key)) {
+          await db.execute(
+            'ALTER TABLE paper_versions ADD COLUMN ${entry.key} ${entry.value}',
+          );
+        }
+      }
+      // Backfill existing rows safely without deleting any user data.
+      await db.execute(
+        'UPDATE paper_versions SET manuscript_id = project_id WHERE manuscript_id IS NULL',
+      );
+      await db.execute(
+        "UPDATE paper_versions SET generation_type = CASE "
+        "WHEN origin = 'section_acceptance' THEN 'section_regeneration' "
+        "WHEN origin = 'manual_edit' THEN 'manual_revision' "
+        "WHEN origin = 'import' THEN 'imported' "
+        "WHEN version_number = 1 THEN 'initial_generation' "
+        "ELSE 'full_regeneration' END",
+      );
+      // Repair any orphaned current_paper_version_id pointers.
+      await db.execute('''
+        UPDATE projects
+        SET current_paper_version_id = (
+          SELECT pv.id FROM paper_versions pv
+          WHERE pv.project_id = projects.id
+          ORDER BY pv.version_number DESC
+          LIMIT 1
+        )
+        WHERE current_paper_version_id IS NOT NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM paper_versions pv
+            WHERE pv.id = projects.current_paper_version_id
+              AND pv.project_id = projects.id
+          )
+      ''');
+      await db.update('database_meta', {'schema_version': 6}, where: 'id = 1');
+      version = 6;
+    }
     if (version != newVersion)
       throw StateError('No migration found for local database version');
   }
@@ -1255,4 +1481,38 @@ PaperVersionOrigin _originFromDatabase(String origin) => switch (origin) {
   'manual_edit' => PaperVersionOrigin.manualEdit,
   'import' => PaperVersionOrigin.import,
   _ => throw StateError('Unsupported local paper version origin'),
+};
+
+String _generationTypeToDatabase(PaperGenerationType type) => switch (type) {
+  PaperGenerationType.initialGeneration => 'initial_generation',
+  PaperGenerationType.fullRegeneration => 'full_regeneration',
+  PaperGenerationType.sourceUpdatedGeneration => 'source_updated_generation',
+  PaperGenerationType.formatRegeneration => 'format_regeneration',
+  PaperGenerationType.sectionRegeneration => 'section_regeneration',
+  PaperGenerationType.manualRevision => 'manual_revision',
+  PaperGenerationType.imported => 'imported',
+};
+
+PaperGenerationType _generationTypeFromDatabase(String value) => switch (value) {
+  'initial_generation' => PaperGenerationType.initialGeneration,
+  'full_regeneration' => PaperGenerationType.fullRegeneration,
+  'source_updated_generation' => PaperGenerationType.sourceUpdatedGeneration,
+  'format_regeneration' => PaperGenerationType.formatRegeneration,
+  'section_regeneration' => PaperGenerationType.sectionRegeneration,
+  'manual_revision' => PaperGenerationType.manualRevision,
+  'imported' => PaperGenerationType.imported,
+  _ => PaperGenerationType.fullRegeneration,
+};
+
+PaperGenerationType _inferGenerationType({
+  required PaperVersionOrigin origin,
+  required int versionNumber,
+}) => switch (origin) {
+  PaperVersionOrigin.sectionAcceptance => PaperGenerationType.sectionRegeneration,
+  PaperVersionOrigin.manualEdit => PaperGenerationType.manualRevision,
+  PaperVersionOrigin.import => PaperGenerationType.imported,
+  PaperVersionOrigin.generation =>
+    versionNumber == 1
+        ? PaperGenerationType.initialGeneration
+        : PaperGenerationType.fullRegeneration,
 };
