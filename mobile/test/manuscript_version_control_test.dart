@@ -420,4 +420,57 @@ void main() {
     await repo.close();
     await tempDir.delete(recursive: true);
   });
+
+  test('chunked SUBSTR hydration reads >2.5MB paper_json rows safely without CursorWindow overflow', () async {
+    final tempDir = await Directory.systemTemp.createTemp('resbud_vc_large_');
+    final repo = await LocalProjectRepository.open(
+      path: '${tempDir.path}/vc_large.sqlite',
+      factory: databaseFactoryFfi,
+    );
+    final project = await repo.createProject(
+      title: 'Large Figure Snapshot Project',
+      projectContext: const {},
+      sourceDraft: 'Draft.',
+    );
+
+    // 2.5 MB payload (exceeds Android 2MB SQLite CursorWindow limit)
+    final largeContent = 'A' * 2500000;
+    final saved = await repo.savePaperVersion(
+      projectId: project.id,
+      schemaVersion: 1,
+      paper: _makePaperMap(
+        title: 'Large Paper',
+        sectionText: largeContent,
+      ),
+      origin: PaperVersionOrigin.generation,
+      generationType: PaperGenerationType.initialGeneration,
+    );
+
+    final versions = await repo.listPaperVersions(project.id);
+    expect(versions, hasLength(1));
+    expect(((versions.first.paper['sections'] as List).first as Map)['content'], largeContent);
+
+    final byId = await repo.getPaperVersion(saved.id);
+    expect(((byId!.paper['sections'] as List).first as Map)['content'], largeContent);
+
+    final current = await repo.getCurrentPaperVersion(project.id);
+    expect(((current!.paper['sections'] as List).first as Map)['content'], largeContent);
+
+    final savedList = await repo.listSavedManuscripts();
+    expect(savedList, hasLength(1));
+    expect(savedList.first.paperTitle, 'Large Paper');
+
+    final bySavedId = await repo.getSavedManuscript(saved.id);
+    expect(bySavedId!.paperTitle, 'Large Paper');
+
+    final restored = await repo.restorePaperVersion(
+      projectId: project.id,
+      targetVersionId: saved.id,
+    );
+    expect(restored.versionNumber, 2);
+    expect(((restored.paper['sections'] as List).first as Map)['content'], largeContent);
+
+    await repo.close();
+    await tempDir.delete(recursive: true);
+  });
 }

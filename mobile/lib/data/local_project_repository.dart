@@ -798,50 +798,102 @@ class LocalProjectRepository {
     );
   }
 
+  static const int _safeCursorChunkChars = 400000;
+
+  static const String _paperVersionSafeColumns = '''
+    id, project_id, manuscript_id, version_number, version_title, schema_version,
+    created_at, origin, generation_status, generation_type, paper_format,
+    citation_style, source_revision_id, user_description, metadata_json,
+    LENGTH(paper_json) AS paper_json_len,
+    CASE WHEN LENGTH(paper_json) <= $_safeCursorChunkChars THEN paper_json ELSE NULL END AS paper_json
+  ''';
+
+  Future<String> _readLargePaperJson(
+    String versionId,
+    int totalLength, {
+    DatabaseExecutor? executor,
+  }) async {
+    final db = executor ?? _database;
+    final buffer = StringBuffer();
+    var offset = 1; // SQLite SUBSTR is 1-based.
+    while (offset <= totalLength) {
+      final rows = await db.rawQuery(
+        'SELECT SUBSTR(paper_json, ?, ?) AS chunk FROM paper_versions WHERE id = ?',
+        [offset, _safeCursorChunkChars, versionId],
+      );
+      if (rows.isEmpty) break;
+      final chunk = rows.first['chunk'] as String? ?? '';
+      if (chunk.isEmpty) break;
+      buffer.write(chunk);
+      offset += _safeCursorChunkChars;
+    }
+    return buffer.toString();
+  }
+
+  Future<Map<String, Object?>> _hydratePaperJsonRow(
+    Map<String, Object?> row, {
+    DatabaseExecutor? executor,
+  }) async {
+    if (row['paper_json'] != null) return row;
+    final id = (row['id'] as String?) ?? (row['version_id'] as String);
+    final totalLength = (row['paper_json_len'] as int?) ?? 0;
+    final fullJson = totalLength > 0
+        ? await _readLargePaperJson(id, totalLength, executor: executor)
+        : '{}';
+    return Map<String, Object?>.from(row)..['paper_json'] = fullJson;
+  }
+
   Future<List<PaperVersion>> listPaperVersions(String projectId) async {
-    final rows = await _database.query(
-      'paper_versions',
-      where: 'project_id = ?',
-      whereArgs: [projectId],
-      orderBy: 'version_number ASC',
+    final rows = await _database.rawQuery(
+      'SELECT $_paperVersionSafeColumns FROM paper_versions WHERE project_id = ? ORDER BY version_number ASC',
+      [projectId],
     );
-    return rows.map(PaperVersion.fromRow).toList(growable: false);
+    if (rows.every((r) => r['paper_json'] != null)) {
+      return rows.map(PaperVersion.fromRow).toList(growable: false);
+    }
+    final hydrated = await Future.wait(rows.map(_hydratePaperJsonRow));
+    return hydrated.map(PaperVersion.fromRow).toList(growable: false);
   }
 
   Future<PaperVersion?> getPaperVersion(String versionId) async {
-    final rows = await _database.query(
-      'paper_versions',
-      where: 'id = ?',
-      whereArgs: [versionId],
-      limit: 1,
+    final rows = await _database.rawQuery(
+      'SELECT $_paperVersionSafeColumns FROM paper_versions WHERE id = ? LIMIT 1',
+      [versionId],
     );
-    return rows.isEmpty ? null : PaperVersion.fromRow(rows.single);
+    if (rows.isEmpty) return null;
+    final row = rows.single;
+    return PaperVersion.fromRow(
+      row['paper_json'] != null ? row : await _hydratePaperJsonRow(row),
+    );
   }
 
   Future<PaperVersion?> getCurrentPaperVersion(String projectId) async {
     final project = await getProject(projectId);
     if (project?.currentPaperVersionId == null) return null;
-    final rows = await _database.query(
-      'paper_versions',
-      where: 'id = ? AND project_id = ?',
-      whereArgs: [project!.currentPaperVersionId, projectId],
-      limit: 1,
+    final rows = await _database.rawQuery(
+      'SELECT $_paperVersionSafeColumns FROM paper_versions WHERE id = ? AND project_id = ? LIMIT 1',
+      [project!.currentPaperVersionId, projectId],
     );
-    return rows.isEmpty ? null : PaperVersion.fromRow(rows.single);
+    if (rows.isEmpty) return null;
+    final row = rows.single;
+    return PaperVersion.fromRow(
+      row['paper_json'] != null ? row : await _hydratePaperJsonRow(row),
+    );
   }
 
   Future<PaperVersion> restorePaperVersion({
     required String projectId,
     required String targetVersionId,
   }) async {
-    final rows = await _database.query(
-      'paper_versions',
-      where: 'id = ? AND project_id = ?',
-      whereArgs: [targetVersionId, projectId],
-      limit: 1,
+    final rows = await _database.rawQuery(
+      'SELECT $_paperVersionSafeColumns FROM paper_versions WHERE id = ? AND project_id = ? LIMIT 1',
+      [targetVersionId, projectId],
     );
     if (rows.isEmpty) throw StateError('Target paper version not found');
-    final target = PaperVersion.fromRow(rows.single);
+    final row = rows.single;
+    final target = PaperVersion.fromRow(
+      row['paper_json'] != null ? row : await _hydratePaperJsonRow(row),
+    );
     return savePaperVersion(
       projectId: projectId,
       manuscriptId: target.manuscriptId,
@@ -875,7 +927,8 @@ class LocalProjectRepository {
         pv.project_id,
         pv.version_number,
         pv.schema_version,
-        pv.paper_json,
+        LENGTH(pv.paper_json) AS paper_json_len,
+        CASE WHEN LENGTH(pv.paper_json) <= $_safeCursorChunkChars THEN pv.paper_json ELSE NULL END AS paper_json,
         pv.created_at AS version_created_at,
         pv.origin,
         pv.metadata_json,
@@ -891,7 +944,10 @@ class LocalProjectRepository {
       ${onlyCurrent ? 'WHERE (pv.id = p.current_paper_version_id OR (p.current_paper_version_id IS NULL AND pv.version_number = (SELECT MAX(pv2.version_number) FROM paper_versions pv2 WHERE pv2.project_id = p.id)))' : ''}
       ORDER BY pv.created_at DESC
     ''';
-    final rows = await _database.rawQuery(query);
+    final rawRows = await _database.rawQuery(query);
+    final rows = rawRows.every((r) => r['paper_json'] != null)
+        ? rawRows
+        : await Future.wait(rawRows.map(_hydratePaperJsonRow));
     var list = rows.map((r) => SavedManuscript.fromJoinedRow(r)).toList();
 
     if (search != null && search.trim().isNotEmpty) {
@@ -933,7 +989,8 @@ class LocalProjectRepository {
         pv.project_id,
         pv.version_number,
         pv.schema_version,
-        pv.paper_json,
+        LENGTH(pv.paper_json) AS paper_json_len,
+        CASE WHEN LENGTH(pv.paper_json) <= $_safeCursorChunkChars THEN pv.paper_json ELSE NULL END AS paper_json,
         pv.created_at AS version_created_at,
         pv.origin,
         pv.metadata_json,
@@ -951,7 +1008,10 @@ class LocalProjectRepository {
     ''';
     final rows = await _database.rawQuery(query, [versionId]);
     if (rows.isEmpty) return null;
-    return SavedManuscript.fromJoinedRow(rows.single);
+    final row = rows.single;
+    return SavedManuscript.fromJoinedRow(
+      row['paper_json'] != null ? row : await _hydratePaperJsonRow(row),
+    );
   }
 
   /// Renames a manuscript, updating the title in the paper JSON and synchronizing
@@ -976,14 +1036,14 @@ class LocalProjectRepository {
 
       final targetVerId = versionId ?? project.currentPaperVersionId;
       if (targetVerId != null) {
-        final verRows = await txn.query(
-          'paper_versions',
-          where: 'id = ? AND project_id = ?',
-          whereArgs: [targetVerId, projectId],
-          limit: 1,
+        final verRows = await txn.rawQuery(
+          'SELECT $_paperVersionSafeColumns FROM paper_versions WHERE id = ? AND project_id = ? LIMIT 1',
+          [targetVerId, projectId],
         );
         if (verRows.isNotEmpty) {
-          final ver = PaperVersion.fromRow(verRows.single);
+          final ver = PaperVersion.fromRow(
+            await _hydratePaperJsonRow(verRows.single, executor: txn),
+          );
           final updatedPaper = Map<String, Object?>.from(ver.paper);
           updatedPaper['title'] = title;
           await txn.update(
