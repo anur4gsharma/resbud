@@ -13,6 +13,7 @@ import '../export/docx_file_saver.dart';
 import '../export/figure_export_resolver.dart';
 import '../generation/generation_api_client.dart';
 import '../generation/generation_models.dart';
+import '../paper_editor/manuscript_versions_page.dart';
 import '../paper_editor/paper_editor_page.dart';
 import '../../import/source_document_importer.dart';
 import '../../import/document_project_extractor.dart';
@@ -1053,6 +1054,34 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
     ];
   }
 
+  Future<void> _openManuscriptVersions() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ManuscriptVersionsPage(
+          project: _currentProject,
+          repository: widget.repository,
+          generationApi: widget.generationApi,
+          exportApi: widget.exportApi,
+          fileSaver: widget.fileSaver,
+          onOpenVersion: (version, mode) => _viewVersion(version, mode: mode),
+          onVersionRestored: (restored) {
+            setState(() {
+              _persistedVersionForResult = restored;
+              _versions = widget.repository.listPaperVersions(_currentProject.id);
+            });
+          },
+        ),
+      ),
+    );
+    final refreshed = await widget.repository.getProject(_currentProject.id);
+    if (mounted) {
+      setState(() {
+        if (refreshed != null) _currentProject = refreshed;
+        _versions = widget.repository.listPaperVersions(_currentProject.id);
+      });
+    }
+  }
+
   Future<void> _viewVersion(
     PaperVersion version, {
     PaperWorkspaceMode mode = PaperWorkspaceMode.editor,
@@ -1346,15 +1375,22 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                       final paperData = latest.paper;
                       final title = paperData['title'] as String? ?? 'Research Paper';
                       final sections = paperData['sections'] as List? ?? [];
+                      final figures = paperData['figures'] as List? ?? [];
+                      final authors = paperData['authors'] as List? ?? [];
+                      final formatLabel = SavedManuscript.formatTemplateLabel(latest.paperFormat);
+                      final citationLabel = SavedManuscript.formatCitationStyleLabel(
+                        latest.citationStyle,
+                      );
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
-                            padding: const EdgeInsets.all(12),
+                            key: const ValueKey('generated-paper-summary-card'),
+                            padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
                               color: Colors.teal.shade50,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.teal.shade100),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: Colors.teal.shade200),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1375,36 +1411,59 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                                       child: Text(
                                         title,
                                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                                        maxLines: 1,
+                                        maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: Colors.green.shade100,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        'Saved',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.green.shade900,
+                                        ),
                                       ),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 6),
                                 Text(
-                                  '${sections.length} academic sections · ${latest.origin.name} · Created ${_formatDate(latest.createdAt)}',
+                                  '$formatLabel · $citationLabel citations · Last generated ${_formatDate(latest.createdAt)}',
+                                  style: TextStyle(fontSize: 12, color: Colors.grey.shade800),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${sections.length} sections · ${figures.length} figures'
+                                  '${authors.isNotEmpty ? ' · ${authors.length} authors' : ''}'
+                                  ' · ${latest.generationType.label}',
                                   style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                                 ),
                                 const SizedBox(height: 12),
                                 Wrap(
-                                  spacing: 12,
+                                  spacing: 10,
                                   runSpacing: 8,
                                   children: [
                                     FilledButton.icon(
                                       key: const ValueKey('button-view-latest-paper'),
                                       onPressed: () => _viewVersion(latest),
-                                      icon: const Icon(Icons.edit_note, size: 18),
-                                      label: const Text('View & Edit Paper'),
+                                      icon: const Icon(Icons.visibility_outlined, size: 18),
+                                      label: const Text('View Paper'),
                                       style: FilledButton.styleFrom(
                                         backgroundColor: Colors.teal.shade700,
                                       ),
                                     ),
                                     FilledButton.icon(
-                                      key: const ValueKey('button-view-latest-pdf'),
-                                      onPressed: () => _viewVersion(latest, mode: PaperWorkspaceMode.pdf),
-                                      icon: const Icon(Icons.picture_as_pdf, size: 18),
-                                      label: const Text('View as PDF'),
+                                      key: const ValueKey('button-edit-latest-paper'),
+                                      onPressed: () => _viewVersion(latest, mode: PaperWorkspaceMode.editor),
+                                      icon: const Icon(Icons.edit_note, size: 18),
+                                      label: const Text('Edit Paper'),
                                       style: FilledButton.styleFrom(
                                         backgroundColor: Colors.indigo.shade700,
                                       ),
@@ -1427,6 +1486,12 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                                       icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
                                       label: const Text('Download PDF'),
                                     ),
+                                    OutlinedButton.icon(
+                                      key: const ValueKey('button-view-version-history'),
+                                      onPressed: _openManuscriptVersions,
+                                      icon: const Icon(Icons.history, size: 18),
+                                      label: Text('View Versions (${versions.length})'),
+                                    ),
                                   ],
                                 ),
                               ],
@@ -1447,10 +1512,9 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
                                 ),
                               ),
                               TextButton.icon(
-                                key: const ValueKey('button-view-version-history'),
-                                onPressed: () => _viewVersion(latest),
-                                icon: const Icon(Icons.history, size: 16),
-                                label: const Text('Version History'),
+                                onPressed: _openManuscriptVersions,
+                                icon: const Icon(Icons.open_in_new, size: 16),
+                                label: const Text('Manuscript Versions'),
                               ),
                             ],
                           ),
@@ -2344,11 +2408,43 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
               (enrichedPaper['affiliations'] as List).isEmpty)) {
         enrichedPaper['affiliations'] = _affiliations.map((a) => a.toJson()).toList();
       }
+      final sourceRevisionId = LocalProjectRepository.computeSourceRevisionId(
+        sourceDraft: _currentProject.sourceDraft,
+        projectContext: _currentProject.projectContext,
+        figureFingerprints: _attachedFigures
+            .map(
+              (f) => '${f['id'] ?? ''}:${f['storage_key'] ?? ''}:${f['caption'] ?? ''}',
+            )
+            .toList(growable: false),
+      );
+      final existingVersions = await widget.repository.listPaperVersions(_currentProject.id);
+      final PaperGenerationType generationType;
+      if (existingVersions.isEmpty) {
+        generationType = PaperGenerationType.initialGeneration;
+      } else {
+        final previous = existingVersions.last;
+        if (previous.sourceRevisionId != null &&
+            previous.sourceRevisionId != sourceRevisionId) {
+          generationType = PaperGenerationType.sourceUpdatedGeneration;
+        } else if (previous.paperFormat != _documentTemplate ||
+            previous.citationStyle != _citationStyle) {
+          generationType = PaperGenerationType.formatRegeneration;
+        } else {
+          generationType = PaperGenerationType.fullRegeneration;
+        }
+      }
       final savedVersion = await widget.repository.savePaperVersion(
         projectId: _currentProject.id,
+        manuscriptId: _currentProject.id,
+        versionTitle: result.response.paper.title,
         schemaVersion: result.response.paper.schemaVersion,
         paper: enrichedPaper,
         origin: PaperVersionOrigin.generation,
+        generationStatus: result.response.meta.completionStatus ?? 'completed',
+        generationType: generationType,
+        paperFormat: _documentTemplate,
+        citationStyle: _citationStyle,
+        sourceRevisionId: sourceRevisionId,
         metadata: {
           'generation_id': result.response.generationId,
           'provider_name': result.response.meta.providerName,
@@ -3175,6 +3271,14 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
           ],
         ),
         actions: [
+          if (_persistedVersionForResult != null ||
+              _currentProject.currentPaperVersionId != null)
+            IconButton(
+              key: const ValueKey('button-project-versions'),
+              onPressed: _openManuscriptVersions,
+              icon: const Icon(Icons.history),
+              tooltip: 'Versions',
+            ),
           IconButton(
             key: const ValueKey('button-upload-file-auto-fill-appbar'),
             onPressed: _importing ? null : () => _importSource(autoFillAll: true),

@@ -22,6 +22,7 @@ import '../../shared/design_tokens.dart';
 import 'figure_manager_sheet.dart';
 import 'manuscript_outline_view.dart';
 import 'manuscript_review_panel.dart';
+import 'manuscript_versions_page.dart';
 import 'section_formatting_toolbar.dart';
 
 enum _RegenerationReviewChoice { reject, accept }
@@ -1271,6 +1272,35 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
     await _confirmAndRestoreVersion(selectedToRestore);
   }
 
+  Future<void> _openManuscriptVersionsScreen() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ManuscriptVersionsPage(
+          project: widget.project,
+          repository: widget.repository,
+          generationApi: widget.generationApi,
+          exportApi: widget.exportApi,
+          fileSaver: widget.fileSaver,
+          onOpenVersion: (version, mode) {
+            _loadVersion(version);
+            setState(() => _workspaceMode = mode);
+          },
+          onVersionRestored: (restored) {
+            _loadVersion(restored);
+            setState(() {
+              _versionsFuture = widget.repository.listPaperVersions(widget.project.id);
+            });
+          },
+        ),
+      ),
+    );
+    if (mounted) {
+      setState(() {
+        _versionsFuture = widget.repository.listPaperVersions(widget.project.id);
+      });
+    }
+  }
+
   Future<void> _confirmAndRestoreVersion(PaperVersion targetVersion) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -2129,6 +2159,15 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
                 icon: const Icon(Icons.source_outlined, size: 19),
                 tooltip: 'Compare source draft',
                 onPressed: _compareSourceDraft,
+              ),
+              IconButton(
+                key: const ValueKey('button-manuscript-versions'),
+                padding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                icon: const Icon(Icons.layers_outlined, size: 19),
+                tooltip: 'Versions',
+                onPressed: _openManuscriptVersionsScreen,
               ),
               IconButton(
                 key: const ValueKey('button-version-history'),

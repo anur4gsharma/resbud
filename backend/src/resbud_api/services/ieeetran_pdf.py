@@ -529,12 +529,19 @@ def export_ieeetran_pdf(
 
         # Front matter (full-width Page 1 header ONLY: Title + Authors + Affiliations)
         front_matter: list[Any] = [Paragraph(html.escape(paper.title), styles["Title"])]
-        if author_block.authors:
-            front_matter.append(Paragraph(_format_author_line_html(author_block), styles["Author"]))
-        if author_block.affiliations:
-            front_matter.append(
-                Paragraph(_format_affiliation_line_html(author_block), styles["Affiliation"])
-            )
+        if getattr(paper, "authors", None):
+            from resbud_api.services.pdf_export import _build_pdf_author_flowables
+
+            front_matter.extend(_build_pdf_author_flowables(paper, styles, _TEXT_W))
+        else:
+            if author_block.authors:
+                front_matter.append(
+                    Paragraph(_format_author_line_html(author_block), styles["Author"])
+                )
+            if author_block.affiliations:
+                front_matter.append(
+                    Paragraph(_format_affiliation_line_html(author_block), styles["Affiliation"])
+                )
 
         fm_h = 0.0
         for item in front_matter:

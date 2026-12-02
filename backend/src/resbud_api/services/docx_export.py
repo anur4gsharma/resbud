@@ -1074,7 +1074,9 @@ def _create_ieeetran_research_document(
         r.font.color.rgb = pure_black
         _apply_font_to_run(r, academic_font)
 
-    if author_block.authors:
+    if getattr(paper, "authors", None):
+        _render_ieee_authors(document, paper, total_width_dxa=10440)
+    elif not getattr(paper, "authors", None) and author_block.authors:
         auth_p = document.add_paragraph()
         auth_p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
         auth_p.paragraph_format.first_line_indent = Pt(0)
@@ -1111,7 +1113,7 @@ def _create_ieeetran_research_document(
         # Author footnotes are placed in sec1.first_page_footer (Column 1 bottom, unnumbered)
 
     # Centered grouped affiliations line directly beneath author line
-    if author_block.affiliations:
+    if not getattr(paper, "authors", None) and author_block.affiliations:
         aff_p = document.add_paragraph()
         aff_p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
         aff_p.paragraph_format.first_line_indent = Pt(0)
@@ -1138,7 +1140,7 @@ def _create_ieeetran_research_document(
             _apply_font_to_run(r_tx, academic_font)
 
         # Author footnotes already rendered in sec1.first_page_footer
-    elif author_block.authors:
+    elif not getattr(paper, "authors", None) and author_block.authors:
         # Preserve spacing before two-column body when no affiliations were supplied
         auth_p.paragraph_format.space_after = Pt(16)
 
