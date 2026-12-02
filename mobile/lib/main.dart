@@ -652,7 +652,13 @@ class _ProjectListPageState extends State<ProjectListPage>
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    for (final fmt in ['All', 'IEEE Conference', 'Academic Standard', 'Nature'])
+                    for (final fmt in [
+                      'All',
+                      'IEEE Conference',
+                      'Academic Standard',
+                      'Nature',
+                      'IEEEtran Two-Column Research Paper',
+                    ])
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
                         child: FilterChip(

@@ -73,5 +73,9 @@ module = [
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = ["resbud_api.services.pdf_export", "resbud_api.services.markdown_renderer"]
+module = [
+    "resbud_api.services.pdf_export",
+    "resbud_api.services.markdown_renderer",
+    "resbud_api.services.ieeetran_pdf",
+]
 disallow_subclassing_any = false

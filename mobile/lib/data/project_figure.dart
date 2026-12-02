@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 /// Placement mode for a figure in an academic manuscript.
@@ -41,11 +42,30 @@ class ProjectFigure {
     this.preferredPlacement = 'after_paragraph',
     this.referencedInText = false,
     this.placementStatus = 'unplaced',
+    String? figureId,
+    this.assetId,
+    this.placementPriority = 'medium',
+    this.figureGroupId,
+    this.panelLabel,
+    this.sourceProvenance = 'user_upload',
+    this.approvalStatus = 'pending',
+    this.analysisConfidence,
     DateTime? createdAt,
     this.cachedBytes,
-  }) : createdAt = createdAt ?? DateTime.now();
+  })  : figureId = figureId ?? id,
+        createdAt = createdAt ?? DateTime.now();
+
+  /// Generate a canonical stable figure identifier independent of display order (e.g. `FIG-A82F1`).
+  static String generateStableFigureId() {
+    const chars = '0123456789ABCDEF';
+    final rand = Random.secure();
+    final suffix = List.generate(5, (_) => chars[rand.nextInt(chars.length)]).join();
+    return 'FIG-$suffix';
+  }
 
   final String id;
+  final String figureId;
+  final String? assetId;
   final String projectId;
   final int figureNumber;
   final String filename;
@@ -65,6 +85,12 @@ class ProjectFigure {
   final String preferredPlacement;
   final bool referencedInText;
   final String placementStatus;
+  final String placementPriority;
+  final String? figureGroupId;
+  final String? panelLabel;
+  final String sourceProvenance;
+  final String approvalStatus;
+  final double? analysisConfidence;
   final DateTime createdAt;
   final Uint8List? cachedBytes;
 
@@ -75,6 +101,8 @@ class ProjectFigure {
   /// Serialize to a database row for the `project_figures` table.
   Map<String, Object?> toDatabaseRow() => {
     'id': id,
+    'figure_id': figureId,
+    'asset_id': assetId,
     'project_id': projectId,
     'figure_number': figureNumber,
     'filename': filename,
@@ -93,6 +121,12 @@ class ProjectFigure {
     'preferred_placement': preferredPlacement,
     'referenced_in_text': referencedInText ? 1 : 0,
     'placement_status': placementStatus,
+    'placement_priority': placementPriority,
+    'figure_group_id': figureGroupId,
+    'panel_label': panelLabel,
+    'source_provenance': sourceProvenance,
+    'approval_status': approvalStatus,
+    'analysis_confidence': analysisConfidence,
     'storage_key': storageKey,
     'created_at': createdAt.toIso8601String(),
   };
@@ -100,6 +134,8 @@ class ProjectFigure {
   /// Create from a database row in `project_figures`.
   factory ProjectFigure.fromDatabaseRow(Map<String, Object?> row) => ProjectFigure(
     id: row['id'] as String,
+    figureId: row['figure_id'] as String? ?? row['id'] as String,
+    assetId: row['asset_id'] as String?,
     projectId: row['project_id'] as String,
     figureNumber: (row['figure_number'] as num?)?.toInt() ?? 1,
     filename: row['filename'] as String? ?? 'figure',
@@ -118,6 +154,12 @@ class ProjectFigure {
     preferredPlacement: row['preferred_placement'] as String? ?? 'after_paragraph',
     referencedInText: (row['referenced_in_text'] as num?)?.toInt() == 1,
     placementStatus: row['placement_status'] as String? ?? 'unplaced',
+    placementPriority: row['placement_priority'] as String? ?? 'medium',
+    figureGroupId: row['figure_group_id'] as String?,
+    panelLabel: row['panel_label'] as String?,
+    sourceProvenance: row['source_provenance'] as String? ?? 'user_upload',
+    approvalStatus: row['approval_status'] as String? ?? 'pending',
+    analysisConfidence: (row['analysis_confidence'] as num?)?.toDouble(),
     storageKey: row['storage_key'] as String? ?? '',
     createdAt: DateTime.tryParse(row['created_at'] as String? ?? '') ?? DateTime.now(),
   );
@@ -125,22 +167,38 @@ class ProjectFigure {
   /// Structured Figure representation matching backend wire contract.
   Map<String, Object?> toStructuredFigureMap() => {
     'id': id,
+    'figure_id': figureId,
+    if (assetId != null) 'asset_id': assetId,
     'filename': filename,
+    'original_filename': filename,
     'caption': caption,
     if (storageKey.isNotEmpty) 'storage_key': storageKey,
+    if (storageKey.isNotEmpty) 'original_asset_reference': storageKey,
     if (cachedBytes != null) 'data_uri': formatDataUri(mimeType, cachedBytes!),
     'width': width,
     'height': height,
+    if (width > 0 || height > 0) 'image_dimensions': {'width': width, 'height': height},
     'mime_type': mimeType,
     if (title != null) 'title': title,
-    if (altText.isNotEmpty) 'description': altText,
+    if (altText.isNotEmpty) 'alt_text': altText,
     'category': category,
+    'figure_type': category,
     if (sectionId != null) 'related_section': sectionId,
+    if (sectionId != null) 'related_section_id': sectionId,
     if (targetAnchor != null) 'target_anchor': targetAnchor,
+    if (targetAnchor != null) 'placement_anchor_id': targetAnchor,
     if (placementRationale != null) 'placement_rationale': placementRationale,
     'preferred_placement': preferredPlacement,
     'column_span': placement.value,
+    'preferred_width': placement.value,
+    'placement_priority': placementPriority,
     'figure_order': figureNumber,
+    'reading_order': figureNumber,
+    if (figureGroupId != null) 'figure_group_id': figureGroupId,
+    if (panelLabel != null) 'panel_label': panelLabel,
+    'source_provenance': sourceProvenance,
+    'approval_status': approvalStatus,
+    if (analysisConfidence != null) 'analysis_confidence': analysisConfidence,
     'referenced_in_text': referencedInText,
     'placement_status': placementStatus,
   };
@@ -215,6 +273,8 @@ class ProjectFigure {
 
     return ProjectFigure(
       id: id,
+      figureId: map['figure_id']?.toString() ?? id,
+      assetId: map['asset_id']?.toString(),
       projectId: projectId,
       figureNumber: (map['figure_number'] as num?)?.toInt() ?? defaultNumber,
       filename: name,
@@ -233,6 +293,12 @@ class ProjectFigure {
       preferredPlacement: preferredPlacement,
       referencedInText: referencedInText,
       placementStatus: placementStatus,
+      placementPriority: map['placement_priority']?.toString() ?? 'medium',
+      figureGroupId: map['figure_group_id']?.toString(),
+      panelLabel: map['panel_label']?.toString(),
+      sourceProvenance: map['source_provenance']?.toString() ?? 'user_upload',
+      approvalStatus: map['approval_status']?.toString() ?? 'pending',
+      analysisConfidence: (map['analysis_confidence'] as num?)?.toDouble(),
       storageKey: storageKey,
       cachedBytes: bytes,
     );
@@ -240,6 +306,8 @@ class ProjectFigure {
 
   ProjectFigure copyWith({
     String? id,
+    String? figureId,
+    String? assetId,
     String? projectId,
     int? figureNumber,
     String? filename,
@@ -258,11 +326,19 @@ class ProjectFigure {
     String? preferredPlacement,
     bool? referencedInText,
     String? placementStatus,
+    String? placementPriority,
+    String? figureGroupId,
+    String? panelLabel,
+    String? sourceProvenance,
+    String? approvalStatus,
+    double? analysisConfidence,
     String? storageKey,
     DateTime? createdAt,
     Uint8List? cachedBytes,
   }) => ProjectFigure(
     id: id ?? this.id,
+    figureId: figureId ?? this.figureId,
+    assetId: assetId ?? this.assetId,
     projectId: projectId ?? this.projectId,
     figureNumber: figureNumber ?? this.figureNumber,
     filename: filename ?? this.filename,
@@ -281,6 +357,12 @@ class ProjectFigure {
     preferredPlacement: preferredPlacement ?? this.preferredPlacement,
     referencedInText: referencedInText ?? this.referencedInText,
     placementStatus: placementStatus ?? this.placementStatus,
+    placementPriority: placementPriority ?? this.placementPriority,
+    figureGroupId: figureGroupId ?? this.figureGroupId,
+    panelLabel: panelLabel ?? this.panelLabel,
+    sourceProvenance: sourceProvenance ?? this.sourceProvenance,
+    approvalStatus: approvalStatus ?? this.approvalStatus,
+    analysisConfidence: analysisConfidence ?? this.analysisConfidence,
     storageKey: storageKey ?? this.storageKey,
     createdAt: createdAt ?? this.createdAt,
     cachedBytes: cachedBytes ?? this.cachedBytes,

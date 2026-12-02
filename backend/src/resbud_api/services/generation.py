@@ -107,6 +107,11 @@ async def generate_paper(
             "authors": getattr(request.preferences, "authors", None),
             "affiliations": getattr(request.preferences, "affiliations", None),
             "figures": getattr(request.preferences, "figures", None),
+            "include_index_terms": getattr(request.preferences, "include_index_terms", None),
+            "preprint_overlay": getattr(request.preferences, "preprint_overlay", None),
+            "publication_statements": getattr(
+                request.preferences, "publication_statements", None
+            ),
         }
     )
     if paper.figures:

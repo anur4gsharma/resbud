@@ -39,6 +39,7 @@ from resbud_api.domain.models import PaperDraft
 from resbud_api.services.chart_generator import render_academic_chart_from_spec
 from resbud_api.services.editorial_notes import prepare_paper_for_export
 from resbud_api.services.equation_engine import process_manuscript_equations
+from resbud_api.services.ieeetran_pdf import export_ieeetran_pdf
 from resbud_api.services.image_processor import decode_image_source, process_image_for_document
 from resbud_api.services.markdown_renderer import (
     clean_heading_text,
@@ -51,6 +52,7 @@ from resbud_api.templates.ieee_conference import (
     calculate_ieee_author_grid,
     format_ieee_heading_1,
 )
+from resbud_api.templates.ieeetran_research_article import IEEETRAN_TEMPLATE_ID
 
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 
@@ -125,6 +127,14 @@ def export_paper_pdf(
         paper, include_review_notes_appendix=effective_notes
     )
     sanitized_paper, _ = process_manuscript_equations(sanitized_paper)
+
+    is_ieeetran = effective_template == IEEETRAN_TEMPLATE_ID and layout != "single_column"
+    if is_ieeetran:
+        return export_ieeetran_pdf(
+            sanitized_paper,
+            review_notes=review_notes,
+            max_export_bytes=MAX_EXPORT_BYTES,
+        )
 
     use_two_column = (
         effective_layout == "two_column_academic"

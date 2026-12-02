@@ -35,10 +35,25 @@ const List<String> _academicFontFallback = [
 ];
 
 class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
-  // A4 dimensions at 96 DPI: 794 x 1123 px
+  // A4 dimensions at 96 DPI: 794 x 1123 px; US Letter at 96 DPI: 816 x 1056 px
   static const double _basePageWidth = 794.0;
   static const double _basePageMinHeight = 1123.0;
   static const double _baseMargin = 72.0; // 1 inch margin
+
+  bool get _isIeeeTran =>
+      widget.paper.documentTemplate == 'ieeetran_research_article';
+
+  static const List<String> _authorSymbolMarkers = [
+    '*',
+    '†',
+    '‡',
+    '§',
+    '¶',
+    '‖',
+    '**',
+    '††',
+    '‡‡',
+  ];
 
   late final ScrollController _internalScrollController;
 
@@ -93,9 +108,9 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
   @override
   Widget build(BuildContext context) {
     final zoom = widget.zoom.clamp(0.4, 2.5);
-    final pageWidth = _basePageWidth * zoom;
-    final minPageHeight = _basePageMinHeight * zoom;
-    final margin = _baseMargin * zoom;
+    final pageWidth = (_isIeeeTran ? 816.0 : _basePageWidth) * zoom;
+    final minPageHeight = (_isIeeeTran ? 1056.0 : _basePageMinHeight) * zoom;
+    final margin = (_isIeeeTran ? 65.0 : _baseMargin) * zoom;
 
     final estimatedPages = _calculateEstimatedPages();
 
@@ -133,6 +148,10 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
     double margin,
     double zoom,
   ) {
+    if (_isIeeeTran) {
+      return _buildIeeeTranPages(totalPages, pageWidth, minPageHeight, margin, zoom);
+    }
+
     if (totalPages <= 1) {
       return [
         _buildPageContainer(
@@ -296,6 +315,524 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
     );
   }
 
+  List<Widget> _buildIeeeTranPages(
+    int totalPages,
+    double pageWidth,
+    double minPageHeight,
+    double margin,
+    double zoom,
+  ) {
+    final allSections = widget.paper.sections;
+    final bodySections = allSections
+        .where((s) => !_isAppendixSection(s) && s.id.toLowerCase() != 'references' && s.id.toLowerCase() != 'bibliography')
+        .toList();
+    final appendixSections = allSections.where(_isAppendixSection).toList();
+    final effectiveSections = bodySections.isNotEmpty ? bodySections : allSections;
+
+    final sectionChunks = <List<PaperSectionPayload>>[];
+    if (effectiveSections.length <= totalPages) {
+      for (var i = 0; i < totalPages; i++) {
+        sectionChunks.add(i < effectiveSections.length ? [effectiveSections[i]] : []);
+      }
+    } else {
+      final page1Count = (effectiveSections.length / totalPages).floor().clamp(1, effectiveSections.length);
+      sectionChunks.add(effectiveSections.take(page1Count).toList());
+      var remaining = effectiveSections.skip(page1Count).toList();
+      final remPages = totalPages - 1;
+      for (var p = 0; p < remPages; p++) {
+        final left = remPages - p;
+        final count = (remaining.length / left).ceil().clamp(1, remaining.length);
+        sectionChunks.add(remaining.take(count).toList());
+        remaining = remaining.skip(count).toList();
+      }
+    }
+
+    var globalIndex = 1;
+    final pages = <Widget>[];
+    final stamp = _formatPreprintStampText();
+
+    for (var pageIdx = 1; pageIdx <= totalPages; pageIdx++) {
+      final isFirstPage = pageIdx == 1;
+      final isLastPage = pageIdx == totalPages;
+      final chunk = sectionChunks[pageIdx - 1];
+      final chunkStart = globalIndex;
+      globalIndex += chunk.length;
+
+      final bodyChild = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (isFirstPage) ...[
+            _buildIeeeTranTitleAndAuthors(zoom),
+            SizedBox(height: 16 * zoom),
+          ],
+          _buildIeeeTranTwoColumnBody(
+            chunk,
+            chunkStart,
+            zoom,
+            isFirstPage: isFirstPage,
+            includeReferences: isLastPage,
+            appendices: isLastPage ? appendixSections : const [],
+          ),
+        ],
+      );
+
+      pages.add(
+        _buildPageContainer(
+          pageNumber: pageIdx,
+          totalPages: totalPages,
+          pageWidth: pageWidth,
+          minHeight: minPageHeight,
+          margin: margin,
+          zoom: zoom,
+          preprintStamp: isFirstPage ? stamp : null,
+          child: bodyChild,
+        ),
+      );
+    }
+    return pages;
+  }
+
+  static bool _isAppendixSection(PaperSectionPayload s) {
+    final id = s.id.trim().toLowerCase();
+    final h = s.heading.trim().toLowerCase();
+    return id == 'appendix' || id.startsWith('appendix_') || h.startsWith('appendix');
+  }
+
+  String? _formatPreprintStampText() {
+    final ov = widget.paper.preprintOverlay;
+    if (ov == null || !ov.enabled) return null;
+    final rawId = (ov.arxivId ?? '').trim();
+    if (rawId.isEmpty) return null;
+    var idPart = rawId.toLowerCase().startsWith('arxiv:') ? rawId : 'arXiv:$rawId';
+    final ver = (ov.version ?? '').trim();
+    if (ver.isNotEmpty && !idPart.endsWith(ver)) {
+      idPart = '$idPart$ver';
+    }
+    final subj = (ov.subjectClassification ?? '').trim().replaceAll('[', '').replaceAll(']', '');
+    final date = (ov.submissionDate ?? '').trim();
+    return [
+      idPart,
+      if (subj.isNotEmpty) '[$subj]',
+      if (date.isNotEmpty) date,
+    ].join('  ');
+  }
+
+  ({String authorLine, List<({String marker, String text})> affils, List<String> footnotes})
+      _buildIeeeTranAuthorSummary() {
+    final authors = widget.paper.authors;
+    final affiliations = widget.paper.affiliations ?? const <AuthorAffiliationPayload>[];
+    if (authors == null || authors.isEmpty) {
+      return (
+        authorLine: (widget.paper.authorInfo ?? '').trim(),
+        affils: [
+          if ((widget.paper.affiliation ?? '').trim().isNotEmpty)
+            (marker: '', text: widget.paper.affiliation!.trim()),
+        ],
+        footnotes: const [],
+      );
+    }
+
+    final sorted = [...authors]..sort((a, b) => a.order.compareTo(b.order));
+    final affById = {for (final a in affiliations) a.id: a};
+    final markerByAffId = <String, String>{};
+    final orderedAffs = <({String marker, String text})>[];
+
+    String formatAff(AuthorAffiliationPayload aff) {
+      final loc = [aff.city, aff.state, aff.country]
+          .whereType<String>()
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
+          .join(', ');
+      return [
+        if (aff.department != null && aff.department!.trim().isNotEmpty) aff.department!.trim(),
+        aff.institution.trim(),
+        if (loc.isNotEmpty) loc,
+      ].join(', ');
+    }
+
+    for (final a in sorted) {
+      for (final aid in a.affiliationIds) {
+        final aff = affById[aid];
+        if (aff != null && !markerByAffId.containsKey(aid)) {
+          final m = orderedAffs.length < _authorSymbolMarkers.length
+              ? _authorSymbolMarkers[orderedAffs.length]
+              : '*${orderedAffs.length + 1}';
+          markerByAffId[aid] = m;
+          orderedAffs.add((marker: m, text: formatAff(aff)));
+        }
+      }
+    }
+
+    final footnotes = <String>[];
+    final seenNotes = <String>{};
+    for (final a in sorted) {
+      final fn = a.authorFootnote?.trim();
+      if (fn != null && fn.isNotEmpty && seenNotes.add(fn)) footnotes.add(fn);
+      final fund = a.fundingAcknowledgment?.trim();
+      if (fund != null && fund.isNotEmpty && seenNotes.add(fund)) footnotes.add(fund);
+      if (a.isCorresponding && a.email != null && a.email!.trim().isNotEmpty) {
+        final cNote = 'Corresponding author: ${a.name} (${a.email!.trim()}).';
+        if (seenNotes.add(cNote)) footnotes.add(cNote);
+      }
+    }
+
+    return (authorLine: '', affils: orderedAffs, footnotes: footnotes);
+  }
+
+  Widget _buildIeeeTranTitleAndAuthors(double zoom) {
+    final authors = widget.paper.authors;
+    final affiliations = widget.paper.affiliations ?? const <AuthorAffiliationPayload>[];
+    final summary = _buildIeeeTranAuthorSummary();
+
+    final markerByAffId = <String, String>{};
+    for (final aff in affiliations) {
+      for (final item in summary.affils) {
+        if (item.text.contains(aff.institution.trim()) && !markerByAffId.containsKey(aff.id)) {
+          markerByAffId[aff.id] = item.marker;
+        }
+      }
+    }
+
+    final authorSpans = <InlineSpan>[];
+    if (authors != null && authors.isNotEmpty) {
+      final sorted = [...authors]..sort((a, b) => a.order.compareTo(b.order));
+      for (var i = 0; i < sorted.length; i++) {
+        final a = sorted[i];
+        final markers = a.affiliationIds
+            .map((id) => markerByAffId[id])
+            .whereType<String>()
+            .join(',');
+        final hasComma = sorted.length >= 3 && i < sorted.length - 1;
+        final isLastTwo = sorted.length >= 2 && i == sorted.length - 2;
+        authorSpans.add(TextSpan(text: hasComma ? '${a.name},' : a.name));
+        if (markers.isNotEmpty) {
+          authorSpans.add(
+            WidgetSpan(
+              alignment: PlaceholderAlignment.top,
+              child: Text(
+                markers,
+                style: TextStyle(
+                  fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
+                  fontSize: 8.0 * zoom,
+                  color: Colors.black,
+                ),
+              ),
+            ),
+          );
+        }
+        if (i < sorted.length - 1) {
+          if (sorted.length == 2 || isLastTwo) {
+            authorSpans.add(const TextSpan(text: ' and '));
+          } else {
+            authorSpans.add(const TextSpan(text: ' '));
+          }
+        }
+      }
+    } else if (summary.authorLine.isNotEmpty) {
+      authorSpans.add(TextSpan(text: summary.authorLine));
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Text(
+          widget.paper.title,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: _academicFontFamily,
+            fontFamilyFallback: _academicFontFallback,
+            fontSize: 24.0 * zoom,
+            fontWeight: FontWeight.normal,
+            color: Colors.black,
+            height: 1.16,
+          ),
+        ),
+        if (authorSpans.isNotEmpty) ...[
+          SizedBox(height: 12.0 * zoom),
+          Text.rich(
+            TextSpan(
+              style: TextStyle(
+                fontFamily: _academicFontFamily,
+                fontFamilyFallback: _academicFontFallback,
+                fontSize: 11.0 * zoom,
+                color: Colors.black,
+              ),
+              children: authorSpans,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+        if (summary.affils.isNotEmpty) ...[
+          SizedBox(height: 3.0 * zoom),
+          Text.rich(
+            TextSpan(
+              style: TextStyle(
+                fontFamily: _academicFontFamily,
+                fontFamilyFallback: _academicFontFallback,
+                fontSize: 10.0 * zoom,
+                color: Colors.black,
+              ),
+              children: [
+                for (var i = 0; i < summary.affils.length; i++) ...[
+                  if (i > 0) const TextSpan(text: '   '),
+                  if (summary.affils[i].marker.isNotEmpty)
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.top,
+                      child: Text(
+                        summary.affils[i].marker,
+                        style: TextStyle(
+                          fontFamily: _academicFontFamily,
+                          fontFamilyFallback: _academicFontFallback,
+                          fontSize: 7.5 * zoom,
+                          color: Colors.black,
+                        ),
+                      ),
+                    ),
+                  TextSpan(text: summary.affils[i].text),
+                ],
+              ],
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildSmallCapsHeading(String text, double zoom, {bool centered = true}) {
+    final spans = <InlineSpan>[];
+    for (final rune in text.runes) {
+      final ch = String.fromCharCode(rune);
+      if (ch.toLowerCase() != ch && ch.toUpperCase() == ch) {
+        spans.add(TextSpan(text: ch, style: TextStyle(fontSize: 10.0 * zoom)));
+      } else {
+        spans.add(TextSpan(text: ch.toUpperCase(), style: TextStyle(fontSize: 8.0 * zoom)));
+      }
+    }
+    return Text.rich(
+      TextSpan(
+        style: const TextStyle(
+          fontFamily: _academicFontFamily,
+          fontFamilyFallback: _academicFontFallback,
+          fontWeight: FontWeight.normal,
+          color: Colors.black,
+          height: 1.2,
+        ),
+        children: spans,
+      ),
+      textAlign: centered ? TextAlign.center : TextAlign.left,
+    );
+  }
+
+  String _titleCaseForSmallCaps(String raw) {
+    return raw.split(' ').map((tok) {
+      if (RegExp(r'^[IVXLCDM]+\.?$').hasMatch(tok)) return tok;
+      if (tok.length == 1 && RegExp(r'^[A-Z]$').hasMatch(tok)) return tok;
+      if (tok.isEmpty) return tok;
+      return tok[0].toUpperCase() + tok.substring(1).toLowerCase();
+    }).join(' ');
+  }
+
+  Widget _buildIeeeTranTwoColumnBody(
+    List<PaperSectionPayload> sections,
+    int startIndex,
+    double zoom, {
+    required bool isFirstPage,
+    bool includeReferences = false,
+    List<PaperSectionPayload> appendices = const [],
+  }) {
+    final leftWidgets = <Widget>[];
+    final rightWidgets = <Widget>[];
+
+    if (isFirstPage && widget.paper.abstractText.trim().isNotEmpty) {
+      leftWidgets.add(
+        Padding(
+          padding: EdgeInsets.only(bottom: 10.0 * zoom),
+          child: Text.rich(
+            TextSpan(
+              style: TextStyle(
+                fontFamily: _academicFontFamily,
+                fontFamilyFallback: _academicFontFallback,
+                fontSize: 9.0 * zoom,
+                fontWeight: FontWeight.bold,
+                height: 1.15,
+                color: Colors.black,
+              ),
+              children: [
+                WidgetSpan(child: SizedBox(width: 10.0 * zoom)),
+                const TextSpan(
+                  text: 'Abstract',
+                  style: TextStyle(fontStyle: FontStyle.italic),
+                ),
+                TextSpan(text: '—${widget.paper.abstractText.trim()}'),
+              ],
+            ),
+            textAlign: TextAlign.justify,
+          ),
+        ),
+      );
+      if (widget.paper.includeIndexTerms == true && widget.paper.keywords.isNotEmpty) {
+        leftWidgets.add(
+          Padding(
+            padding: EdgeInsets.only(bottom: 10.0 * zoom),
+            child: Text.rich(
+              TextSpan(
+                style: TextStyle(
+                  fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
+                  fontSize: 9.0 * zoom,
+                  fontWeight: FontWeight.bold,
+                  height: 1.15,
+                  color: Colors.black,
+                ),
+                children: [
+                  WidgetSpan(child: SizedBox(width: 10.0 * zoom)),
+                  const TextSpan(
+                    text: 'Index Terms',
+                    style: TextStyle(fontStyle: FontStyle.italic),
+                  ),
+                  TextSpan(text: '—${widget.paper.keywords.join(', ')}'),
+                ],
+              ),
+              textAlign: TextAlign.justify,
+            ),
+          ),
+        );
+      }
+    }
+
+    if (sections.length == 1) {
+      final sec = sections.first;
+      final formattedH1 = _formatSectionHeading(sec.heading, startIndex, true);
+      leftWidgets.add(
+        Padding(
+          padding: EdgeInsets.only(bottom: 5.0 * zoom),
+          child: Center(
+            child: _buildSmallCapsHeading(_titleCaseForSmallCaps(formattedH1), zoom),
+          ),
+        ),
+      );
+      final blocks = _extractContentBlocks(sec.content);
+      final splitAt = (blocks.length / 2).ceil();
+      for (var i = 0; i < splitAt; i++) {
+        leftWidgets.add(_renderSingleBlock(blocks[i], zoom, isTwoColumn: true));
+      }
+      for (var i = splitAt; i < blocks.length; i++) {
+        rightWidgets.add(_renderSingleBlock(blocks[i], zoom, isTwoColumn: true));
+      }
+    } else if (sections.isNotEmpty) {
+      final half = (sections.length / 2).ceil();
+      for (var i = 0; i < half; i++) {
+        leftWidgets.add(_buildSectionBlock(sections[i], startIndex + i, zoom, isTwoColumn: true));
+      }
+      for (var i = half; i < sections.length; i++) {
+        rightWidgets.add(_buildSectionBlock(sections[i], startIndex + i, zoom, isTwoColumn: true));
+      }
+    }
+
+    if (includeReferences) {
+      final ps = widget.paper.publicationStatements;
+      if (ps != null) {
+        for (final pair in [
+          ('Data Availability.', ps.dataAvailability),
+          ('Supplementary Material.', ps.supplementaryMaterial),
+          ('Funding.', ps.funding),
+          ('Conflict of Interest.', ps.conflictOfInterest),
+          ('Acknowledgments.', ps.acknowledgments),
+        ]) {
+          final val = pair.$2?.trim();
+          if (val != null && val.isNotEmpty) {
+            rightWidgets.add(
+              Padding(
+                padding: EdgeInsets.only(top: 3.0 * zoom),
+                child: Text.rich(
+                  TextSpan(
+                    style: TextStyle(
+                      fontFamily: _academicFontFamily,
+                      fontFamilyFallback: _academicFontFallback,
+                      fontSize: 10.0 * zoom,
+                      height: 1.2,
+                      color: Colors.black,
+                    ),
+                    children: [
+                      WidgetSpan(child: SizedBox(width: 10.0 * zoom)),
+                      TextSpan(text: pair.$1, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      TextSpan(text: ' $val'),
+                    ],
+                  ),
+                  textAlign: TextAlign.justify,
+                ),
+              ),
+            );
+          }
+        }
+      }
+      if (widget.paper.references.isNotEmpty) {
+        rightWidgets.add(SizedBox(height: 10 * zoom));
+        rightWidgets.add(_buildReferencesSection(zoom, isTwoColumn: true));
+      }
+      for (var aIdx = 0; aIdx < appendices.length; aIdx++) {
+        final app = appendices[aIdx];
+        final letter = String.fromCharCode(65 + aIdx);
+        final cleanAppTitle = app.heading
+            .replaceFirst(RegExp(r'^appendix(?:\s+[A-Z0-9]+)?\s*[:.\-–—]?\s*', caseSensitive: false), '')
+            .trim();
+        rightWidgets.add(SizedBox(height: 12 * zoom));
+        rightWidgets.add(Center(child: _buildSmallCapsHeading('Appendix $letter', zoom)));
+        rightWidgets.add(Center(child: _buildSmallCapsHeading(_titleCaseForSmallCaps(cleanAppTitle.isEmpty ? 'Supplementary Section $letter' : cleanAppTitle), zoom)));
+        rightWidgets.add(SizedBox(height: 5 * zoom));
+        rightWidgets.add(_renderFormattedContent(app.content, zoom, isTwoColumn: true));
+      }
+    }
+
+    if (isFirstPage) {
+      final authorNotes = _buildIeeeTranAuthorSummary().footnotes;
+      if (authorNotes.isNotEmpty) {
+        leftWidgets.add(SizedBox(height: 14 * zoom));
+        for (final note in authorNotes) {
+          leftWidgets.add(
+            Text.rich(
+              TextSpan(
+                style: TextStyle(
+                  fontFamily: _academicFontFamily,
+                  fontFamilyFallback: _academicFontFallback,
+                  fontSize: 8.0 * zoom,
+                  height: 1.15,
+                  color: Colors.black,
+                ),
+                children: [
+                  WidgetSpan(child: SizedBox(width: 8.0 * zoom)),
+                  TextSpan(text: note),
+                ],
+              ),
+              textAlign: TextAlign.justify,
+            ),
+          );
+        }
+      }
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: leftWidgets,
+          ),
+        ),
+        SizedBox(width: 16 * zoom),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: rightWidgets,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildPageContainer({
     required int pageNumber,
     required int totalPages,
@@ -304,6 +841,7 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
     required double margin,
     required double zoom,
     required Widget child,
+    String? preprintStamp,
   }) {
     return Container(
       key: ValueKey('docx-page-$pageNumber'),
@@ -321,29 +859,49 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
           ),
         ],
       ),
-      padding: EdgeInsets.all(margin),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
         children: [
-          // Content
-          child,
-          // Spacing before footer
-          SizedBox(height: 24.0 * zoom),
-          // Academic Page Footer: clean centered page number
           Padding(
-            padding: EdgeInsets.only(top: 24.0 * zoom),
-            child: Center(
-              child: Text(
-                '$pageNumber',
-                style: TextStyle(
-                  fontFamily: _academicFontFamily,
-                  fontFamilyFallback: _academicFontFallback,
-                  fontSize: 9.0 * zoom,
-                  color: Colors.grey.shade700,
+            padding: EdgeInsets.all(margin),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                child,
+                SizedBox(height: 24.0 * zoom),
+                Padding(
+                  padding: EdgeInsets.only(top: 18.0 * zoom),
+                  child: Center(
+                    child: Text(
+                      '$pageNumber',
+                      style: TextStyle(
+                        fontFamily: _academicFontFamily,
+                        fontFamilyFallback: _academicFontFallback,
+                        fontSize: (_isIeeeTran ? 10.0 : 9.0) * zoom,
+                        color: _isIeeeTran ? Colors.black : Colors.grey.shade700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (preprintStamp != null && preprintStamp.isNotEmpty)
+            Positioned(
+              left: 16.0 * zoom,
+              top: 220.0 * zoom,
+              child: RotatedBox(
+                quarterTurns: 3,
+                child: Text(
+                  preprintStamp,
+                  style: TextStyle(
+                    fontFamily: _academicFontFamily,
+                    fontFamilyFallback: _academicFontFallback,
+                    fontSize: 18.0 * zoom,
+                    color: Colors.grey.shade600,
+                  ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -882,6 +1440,14 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
           // Section Heading (H1 / H2) with clean markdown stripping
           Builder(
             builder: (context) {
+              if (_isIeeeTran) {
+                final formattedHeading = _formatSectionHeading(section.heading, index, true);
+                return Container(
+                  width: double.infinity,
+                  alignment: Alignment.center,
+                  child: _buildSmallCapsHeading(_titleCaseForSmallCaps(formattedHeading), zoom),
+                );
+              }
               final isIeee = widget.paper.documentTemplate == 'ieee_conference';
               final formattedHeading = _formatSectionHeading(section.heading, index, isIeee);
               return Container(
@@ -958,18 +1524,40 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
         top: (level <= 2 ? 10.0 : 7.0) * zoom,
         bottom: 4.0 * zoom,
       ),
-      child: Text(
-        headingText,
-        style: TextStyle(
-          fontFamily: _academicFontFamily,
+      child: _isIeeeTran
+          ? Text.rich(
+              TextSpan(
+                style: TextStyle(
+                  fontFamily: _academicFontFamily,
                   fontFamilyFallback: _academicFontFallback,
-          fontSize: fontSize,
-          fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
-          fontStyle: isItalic ? FontStyle.italic : FontStyle.normal,
-          color: Colors.black87,
-          height: 1.25,
-        ),
-      ),
+                  fontSize: 10.0 * zoom,
+                  height: 1.2,
+                  color: Colors.black,
+                ),
+                children: [
+                  if (level >= 3) WidgetSpan(child: SizedBox(width: 20.0 * zoom)),
+                  TextSpan(
+                    text: headingText,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.normal,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : Text(
+              headingText,
+              style: TextStyle(
+                fontFamily: _academicFontFamily,
+                fontFamilyFallback: _academicFontFallback,
+                fontSize: fontSize,
+                fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
+                fontStyle: isItalic ? FontStyle.italic : FontStyle.normal,
+                color: Colors.black87,
+                height: 1.25,
+              ),
+            ),
     );
   }
 
@@ -1393,6 +1981,66 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
       if (cols.isNotEmpty) dataRows.add(cols);
     }
 
+    if (_isIeeeTran) {
+      return Padding(
+        padding: EdgeInsets.symmetric(vertical: 8.0 * zoom),
+        child: Table(
+          defaultColumnWidth: const IntrinsicColumnWidth(),
+          border: TableBorder(
+            top: BorderSide(color: Colors.black, width: 1.0 * zoom),
+            bottom: BorderSide(color: Colors.black, width: 1.0 * zoom),
+          ),
+          defaultVerticalAlignment: TableCellVerticalAlignment.top,
+          children: [
+            TableRow(
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: Colors.black, width: 0.6 * zoom),
+                ),
+              ),
+              children: headerCols
+                  .asMap()
+                  .entries
+                  .map((entry) => Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 4.0 * zoom, vertical: 3.0 * zoom),
+                        child: Text(
+                          entry.value,
+                          textAlign: entry.key == 0 ? TextAlign.left : TextAlign.right,
+                          style: TextStyle(
+                            fontFamily: _academicFontFamily,
+                            fontFamilyFallback: _academicFontFallback,
+                            fontSize: 9.0 * zoom,
+                            color: Colors.black,
+                          ),
+                        ),
+                      ))
+                  .toList(),
+            ),
+            for (final row in dataRows)
+              TableRow(
+                children: row
+                    .asMap()
+                    .entries
+                    .map((entry) => Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 4.0 * zoom, vertical: 2.0 * zoom),
+                          child: Text(
+                            entry.value,
+                            textAlign: entry.key == 0 ? TextAlign.left : TextAlign.right,
+                            style: TextStyle(
+                              fontFamily: _academicFontFamily,
+                              fontFamilyFallback: _academicFontFallback,
+                              fontSize: 9.0 * zoom,
+                              color: Colors.black,
+                            ),
+                          ),
+                        ))
+                    .toList(),
+              ),
+          ],
+        ),
+      );
+    }
+
     return Padding(
       padding: EdgeInsets.symmetric(vertical: 10.0 * zoom),
       child: SingleChildScrollView(
@@ -1605,7 +2253,9 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
         final dataUri = fig.dataUri;
         if (dataUri != null &&
             dataUri.contains('base64,') &&
-            (fig.id == resolvedSrc || 'fig_${fig.figureOrder}' == resolvedSrc)) {
+            (fig.id == resolvedSrc ||
+                fig.figureId == resolvedSrc ||
+                'fig_${fig.figureOrder}' == resolvedSrc)) {
           resolvedSrc = dataUri;
           break;
         }
@@ -1661,13 +2311,13 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
           SizedBox(height: 6.0 * zoom),
           Text(
             caption,
-            textAlign: TextAlign.center,
+            textAlign: _isIeeeTran && caption.length > 52 ? TextAlign.justify : TextAlign.center,
             style: TextStyle(
               fontFamily: _academicFontFamily,
-                  fontFamilyFallback: _academicFontFallback,
-              fontStyle: FontStyle.italic,
-              fontSize: 9.5 * zoom,
-              color: Colors.grey.shade800,
+              fontFamilyFallback: _academicFontFallback,
+              fontStyle: _isIeeeTran ? FontStyle.normal : FontStyle.italic,
+              fontSize: (_isIeeeTran ? 10.0 : 9.5) * zoom,
+              color: _isIeeeTran ? Colors.black : Colors.grey.shade800,
             ),
           ),
         ],
@@ -1709,17 +2359,20 @@ class _DocxDocumentCanvasState extends State<DocxDocumentCanvas> {
       children: [
         if (!isTwoColumn) Divider(color: Colors.grey.shade400, thickness: 0.75 * zoom),
         SizedBox(height: (isTwoColumn ? 4 : 8) * zoom),
-        Text(
-          'REFERENCES',
-          style: TextStyle(
-            fontFamily: _academicFontFamily,
-                  fontFamilyFallback: _academicFontFallback,
-            fontSize: (isTwoColumn ? 11.0 : 12.0) * zoom,
-            fontWeight: FontWeight.bold,
-            color: Colors.black,
-            letterSpacing: 0.5,
+        if (_isIeeeTran)
+          Center(child: _buildSmallCapsHeading('References', zoom))
+        else
+          Text(
+            'REFERENCES',
+            style: TextStyle(
+              fontFamily: _academicFontFamily,
+                    fontFamilyFallback: _academicFontFallback,
+              fontSize: (isTwoColumn ? 11.0 : 12.0) * zoom,
+              fontWeight: FontWeight.bold,
+              color: Colors.black,
+              letterSpacing: 0.5,
+            ),
           ),
-        ),
         SizedBox(height: (isTwoColumn ? 6 : 10) * zoom),
         for (var i = 0; i < widget.paper.references.length; i++)
           Padding(

@@ -95,57 +95,125 @@
             "maxLength": 2000
           },
           "raw_text": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "authors": {
-            "type": ["array", "null"],
-            "items": { "type": "string" }
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
           },
           "year": {
-            "type": ["integer", "null"]
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "title": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "venue": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "volume": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "issue": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "pages": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "publisher": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "doi": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "url": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "provenance": {
-            "type": ["string", "null"],
-            "enum": ["user_supplied", "extracted", "verified", "placeholder", "crossref", "openalex", "semantic_scholar", "doi_org", null]
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "user_supplied",
+              "extracted",
+              "verified",
+              "placeholder",
+              "crossref",
+              "openalex",
+              "semantic_scholar",
+              "doi_org",
+              null
+            ]
           },
           "verification_status": {
-            "type": ["string", "null"],
-            "enum": ["unverified", "verified", "incomplete", "disputed", "user_provided", "flagged_missing_metadata", null]
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "unverified",
+              "verified",
+              "incomplete",
+              "disputed",
+              "user_provided",
+              "flagged_missing_metadata",
+              null
+            ]
           },
           "isbn_or_issn": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "maxLength": 50
           },
           "access_date": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "maxLength": 50
           },
           "publication_type": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "journal_article",
               "conference_paper",
@@ -162,17 +230,31 @@
             ]
           },
           "citation_number": {
-            "type": ["integer", "null"]
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "citation_locations": {
-            "type": ["array", "null"],
-            "items": { "type": "string" }
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
           },
           "is_cited": {
-            "type": ["boolean", "null"]
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "review_warning": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "maxLength": 500
           }
         }
@@ -319,6 +401,13 @@
             "default": false
           },
           "funding_acknowledgment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "author_footnote": {
             "type": [
               "string",
               "null"
@@ -523,12 +612,259 @@
             "type": "string",
             "enum": [
               "assigned",
+              "approved",
               "suggested",
+              "rejected",
               "unplaced",
               "omitted"
             ],
             "default": "unplaced"
+          },
+          "figure_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64
+          },
+          "asset_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 128
+          },
+          "original_filename": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "image_dimensions": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "original_asset_reference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "figure_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "flowchart",
+              "architecture_diagram",
+              "screenshot",
+              "graph",
+              "photograph",
+              "experimental_result",
+              "table_image",
+              "other",
+              null
+            ]
+          },
+          "alt_text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          },
+          "related_section_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100
+          },
+          "placement_anchor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 300
+          },
+          "preferred_width": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "column_width",
+              "full_width",
+              null
+            ]
+          },
+          "placement_priority": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "default": "medium"
+          },
+          "reading_order": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 50
+          },
+          "figure_group_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64
+          },
+          "panel_label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 16
+          },
+          "source_provenance": {
+            "type": "string",
+            "enum": [
+              "user_upload",
+              "data_chart",
+              "restored_project",
+              "generated_placeholder"
+            ],
+            "default": "user_upload"
+          },
+          "approval_status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ],
+            "default": "pending"
+          },
+          "analysis_confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0.0,
+            "maximum": 1.0
+          },
+          "quality_warnings": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
+        }
+      }
+    },
+    "include_index_terms": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": null
+    },
+    "preprint_overlay": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "arxiv_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 20
+        },
+        "subject_classification": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        },
+        "submission_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        }
+      }
+    },
+    "publication_statements": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "data_availability": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000
+        },
+        "supplementary_material": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000
+        },
+        "funding": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000
+        },
+        "conflict_of_interest": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000
+        },
+        "acknowledgments": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000
         }
       }
     }

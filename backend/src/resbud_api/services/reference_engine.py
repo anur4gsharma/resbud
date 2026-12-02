@@ -352,17 +352,70 @@ def format_ieee_reference(ref: ReferenceInput, citation_number: int | None = Non
         raw = re.sub(r"^\d+\.\s*", "", raw)
         body = raw
 
+    # Append URL for journal/conference/preprint if provided without DOI and not already present
+    if url and pub_type in ("journal_article", "conference_paper", "preprint") and url not in body:
+        body += f" [Online]. Available: {url}"
+
     return f"{prefix}{body}"
 
-    # Fallback to existing text if structured formatting is empty or insufficient
-    if not body or len(body.strip()) < 10:
+
+def format_ieee_reference_segments(
+    ref: ReferenceInput, citation_number: int | None = None
+) -> list[tuple[str, bool]]:
+    """Return [(text, is_italic), ...] segments for an IEEE reference entry.
+
+    Italicizes publication venue names (journal, conference proceedings, book title, or
+    ``arXiv preprint``) and honors inline ``*italic*`` spans in raw reference text.
+    """
+    if ref.title and ref.publication_type:
+        full_text = format_ieee_reference(ref, citation_number)
+    else:
+        num = citation_number or ref.citation_number
         raw = ref.text.strip()
-        # Remove any existing [N] or N. prefix
-        raw = re.sub(r"^\[\d+\]\s*", "", raw)
-        raw = re.sub(r"^\d+\.\s*", "", raw)
-        body = raw
+        if num is not None and not re.match(r"^\[\d+\]", raw) and not re.match(r"^\d+\.", raw):
+            full_text = f"[{num}] {raw}"
+        else:
+            full_text = raw
 
-    return f"{prefix}{body}"
+    # Support explicit *italic* markers in raw text if present
+    if "*" in full_text:
+        segments: list[tuple[str, bool]] = []
+        last = 0
+        for m in re.finditer(r"\*([^*]+)\*", full_text):
+            if m.start() > last:
+                segments.append((full_text[last : m.start()], False))
+            segments.append((m.group(1), True))
+            last = m.end()
+        if last < len(full_text):
+            segments.append((full_text[last:], False))
+        if segments:
+            return segments
+
+    italic_target: str | None = None
+    pub_type = ref.publication_type
+    venue = (ref.venue or "").strip().rstrip(".,;")
+    if pub_type == "book" and ref.title:
+        italic_target = ref.title.strip().rstrip(".,;")
+    elif pub_type == "preprint":
+        arxiv_id = ref.issue or ref.venue or ref.doi or "arXiv"
+        if not arxiv_id.lower().startswith("arxiv:"):
+            arxiv_id = f"arXiv:{arxiv_id}"
+        italic_target = arxiv_id
+    elif venue and venue in full_text:
+        italic_target = venue
+
+    if italic_target and italic_target in full_text:
+        idx = full_text.find(italic_target)
+        out: list[tuple[str, bool]] = []
+        if idx > 0:
+            out.append((full_text[:idx], False))
+        out.append((italic_target, True))
+        after = full_text[idx + len(italic_target) :]
+        if after:
+            out.append((after, False))
+        return out
+
+    return [(full_text, False)]
 
 
 def validate_reference_metadata(ref: ReferenceInput) -> list[str]:

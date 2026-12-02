@@ -19,6 +19,11 @@ from docx.shared import Inches, Pt, RGBColor
 from resbud_api.core.errors import ResbudError
 from resbud_api.domain.models import PaperDraft
 from resbud_api.services.chart_generator import render_academic_chart_from_spec
+from resbud_api.services.docx_footnotes import (
+    DocxFootnoteManager,
+    add_arxiv_preprint_stamp_to_docx,
+    to_small_caps_source,
+)
 from resbud_api.services.editorial_notes import prepare_paper_for_export
 from resbud_api.services.equation_engine import process_manuscript_equations
 from resbud_api.services.image_processor import decode_image_source, process_image_for_document
@@ -26,14 +31,25 @@ from resbud_api.services.markdown_renderer import (
     _apply_font_to_rPr,
     _apply_font_to_run,
     clean_heading_text,
+    extract_markdown_footnotes,
     parse_markdown_blocks,
     render_blocks_to_docx,
 )
 from resbud_api.services.math_omml import insert_omml_into_paragraph
-from resbud_api.services.reference_engine import format_ieee_reference
+from resbud_api.services.reference_engine import (
+    format_ieee_reference,
+    format_ieee_reference_segments,
+)
 from resbud_api.templates.ieee_conference import (
     calculate_ieee_author_grid,
     format_ieee_heading_1,
+)
+from resbud_api.templates.ieeetran_research_article import (
+    IEEETRAN_TEMPLATE_ID,
+    build_ieeetran_author_block,
+    format_ieeetran_appendix_heading,
+    format_ieeetran_heading_1,
+    is_appendix_section,
 )
 
 logger = logging.getLogger(__name__)
@@ -89,12 +105,20 @@ def export_paper_docx(
         )
         sanitized_paper, _ = process_manuscript_equations(sanitized_paper)
 
+        is_ieeetran = effective_template == IEEETRAN_TEMPLATE_ID and layout != "single_column"
         use_two_column = (
             effective_layout == "two_column_academic"
             if layout in ("single_column", "two_column_academic")
-            else (effective_template == "ieee_conference" or effective_layout == "two_column_academic")
+            else (
+                effective_template in ("ieee_conference", IEEETRAN_TEMPLATE_ID)
+                or effective_layout == "two_column_academic"
+            )
         )
-        if use_two_column:
+        if is_ieeetran:
+            document = _create_ieeetran_research_document(
+                sanitized_paper, review_notes=review_notes
+            )
+        elif use_two_column:
             document = _create_ieee_conference_document(sanitized_paper, review_notes=review_notes)
         else:
             document = _create_document(sanitized_paper, review_notes=review_notes)
@@ -108,10 +132,12 @@ def export_paper_docx(
     return result
 
 
-def _add_page_number_to_footer(footer: Any) -> None:
+def _add_page_number_to_footer(footer: Any, paragraph: Any = None) -> None:
     """Add a clean, centered dynamic Word PAGE field code to the section footer."""
     try:
-        p = footer.paragraphs[0] if footer.paragraphs else footer.add_paragraph()
+        p = paragraph if paragraph is not None else (
+            footer.paragraphs[0] if footer.paragraphs else footer.add_paragraph()
+        )
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         run = p.add_run()
         fldChar1 = OxmlElement("w:fldChar")
@@ -335,6 +361,9 @@ def _create_document(paper: PaperDraft, review_notes: list[dict[str, str]] | Non
     if paper.figures:
         for fig in paper.figures:
             figure_lookup[fig.id] = fig
+            fig_canonical_id = getattr(fig, "figure_id", None)
+            if isinstance(fig_canonical_id, str) and fig_canonical_id:
+                figure_lookup[fig_canonical_id] = fig
             figure_lookup[fig.filename] = fig
 
     eq_counter = 1
@@ -767,6 +796,9 @@ def _create_ieee_conference_document(
     if paper.figures:
         for fig in paper.figures:
             figure_lookup[fig.id] = fig
+            fig_canonical_id = getattr(fig, "figure_id", None)
+            if isinstance(fig_canonical_id, str) and fig_canonical_id:
+                figure_lookup[fig_canonical_id] = fig
             figure_lookup[fig.filename] = fig
 
     eq_counter = 1
@@ -911,6 +943,472 @@ def _create_ieee_conference_document(
             msg_run.font.size = Pt(8.5)
             _apply_font_to_run(msg_run, "Times New Roman")
 
+    return document
+
+
+def _add_ieeetran_small_caps_heading(
+    document: Any,
+    raw_heading: str,
+    *,
+    space_before_pt: float = 12.0,
+    space_after_pt: float = 5.0,
+    level: int = 1,
+) -> Any:
+    """Add a centered 10pt regular-weight small-caps heading matching 2607.01904v3.pdf."""
+    sc_text = to_small_caps_source(raw_heading)
+    h_p = document.add_heading(sc_text, level=level)
+    h_p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    h_p.paragraph_format.first_line_indent = Pt(0)
+    h_p.paragraph_format.line_spacing = Pt(12.0)
+    h_p.paragraph_format.space_before = Pt(space_before_pt)
+    h_p.paragraph_format.space_after = Pt(space_after_pt)
+    h_p.paragraph_format.keep_with_next = True
+    for r in h_p.runs:
+        r.font.name = "Times New Roman"
+        r.font.size = Pt(10.0)
+        r.font.bold = False
+        r.font.color.rgb = RGBColor(0, 0, 0)
+        _apply_font_to_run(r, "Times New Roman")
+        rPr = r._r.get_or_add_rPr()
+        rPr.append(parse_xml(f"<w:smallCaps {nsdecls('w')}/>"))
+    return h_p
+
+
+def _create_ieeetran_research_document(
+    paper: PaperDraft, review_notes: list[dict[str, str]] | None = None
+) -> Any:
+    """Render an IEEEtran Two-Column Research Paper matching 2607.01904v3.pdf."""
+    document = Document()
+    academic_font = "Times New Roman"
+    pure_black = RGBColor(0, 0, 0)
+
+    # Section 1: US Letter front matter (single-column title, inline authors, grouped affiliations)
+    sec1 = document.sections[0]
+    sec1.page_width = Inches(8.5)
+    sec1.page_height = Inches(11.0)
+    sec1.top_margin = Inches(0.72)
+    sec1.bottom_margin = Inches(0.75)
+    sec1.left_margin = Inches(0.68)
+    sec1.right_margin = Inches(0.68)
+    sec1.header_distance = Inches(0.25)
+    sec1.footer_distance = Inches(0.35)
+
+    _add_page_number_to_footer(sec1.footer)
+    # Match reference 10pt black page numbers
+    if sec1.footer.paragraphs:
+        for fr in sec1.footer.paragraphs[0].runs:
+            fr.font.size = Pt(10.0)
+            fr.font.color.rgb = pure_black
+            _apply_font_to_run(fr, academic_font)
+
+    _configure_two_column_academic_styles(document)
+    normal = document.styles["Normal"]
+    normal.font.size = Pt(10.0)
+    # Keep Normal proportional so inline/display OMML & figures are never clipped to 12pt exact height
+    normal.paragraph_format.line_spacing = 1.15
+    normal.paragraph_format.space_after = Pt(0.5)
+
+    # Strip any built-in Title border (LibreOffice renders Word's default Title bottom rule otherwise)
+    if "Title" in document.styles:
+        t_pPr = document.styles["Title"].element.find(qn("w:pPr"))
+        if t_pPr is not None:
+            t_pBdr = t_pPr.find(qn("w:pBdr"))
+            if t_pBdr is not None:
+                t_pPr.remove(t_pBdr)
+
+    document.core_properties.title = paper.title
+    fn_manager = DocxFootnoteManager(document, font_name=academic_font)
+
+    # Centered inline author list & footnotes
+    author_block = build_ieeetran_author_block(
+        getattr(paper, "authors", None),
+        getattr(paper, "affiliations", None),
+        getattr(paper, "author_info", None),
+        getattr(paper, "affiliation", None),
+    )
+
+    # Optional arXiv preprint left-margin vertical stamp (default disabled)
+    add_arxiv_preprint_stamp_to_docx(sec1, getattr(paper, "preprint_overlay", None))
+    if author_block.footnotes:
+        sec1.different_first_page_header_footer = True
+    if sec1.different_first_page_header_footer:
+        fp_footer = sec1.first_page_footer
+        if author_block.footnotes:
+            first_fp = fp_footer.paragraphs[0] if fp_footer.paragraphs else fp_footer.add_paragraph()
+            for fn_idx, fn_note in enumerate(author_block.footnotes):
+                fn_p = first_fp if fn_idx == 0 else fp_footer.add_paragraph()
+                fn_p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                fn_p.paragraph_format.first_line_indent = Pt(8.0)
+                fn_p.paragraph_format.right_indent = Inches(3.66)  # Keep within Column 1 width
+                fn_p.paragraph_format.line_spacing = Pt(9.0)
+                fn_p.paragraph_format.space_before = Pt(0)
+                fn_p.paragraph_format.space_after = Pt(1.5)
+                r_fn = fn_p.add_run(fn_note)
+                r_fn.font.name = academic_font
+                r_fn.font.size = Pt(8.0)
+                r_fn.font.color.rgb = pure_black
+                _apply_font_to_run(r_fn, academic_font)
+            pg_fp = fp_footer.add_paragraph()
+            pg_fp.paragraph_format.space_before = Pt(6)
+            _add_page_number_to_footer(fp_footer, paragraph=pg_fp)
+        else:
+            _add_page_number_to_footer(fp_footer)
+        if fp_footer.paragraphs:
+            for fr in fp_footer.paragraphs[-1].runs:
+                fr.font.size = Pt(10.0)
+                fr.font.color.rgb = pure_black
+                _apply_font_to_run(fr, academic_font)
+
+    # Title: 24pt regular-weight centered serif, natural wrapping (no bottom border)
+    if document.paragraphs and not document.paragraphs[0].text.strip():
+        title_p = document.paragraphs[0]
+        title_p.style = "Normal"
+        title_p.text = paper.title
+    else:
+        title_p = document.add_paragraph(paper.title)
+    title_p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    title_p.paragraph_format.first_line_indent = Pt(0)
+    title_p.paragraph_format.line_spacing = Pt(27.5)
+    title_p.paragraph_format.space_before = Pt(4)
+    title_p.paragraph_format.space_after = Pt(14)
+    for r in title_p.runs:
+        r.font.name = academic_font
+        r.font.size = Pt(24.0)
+        r.font.bold = False
+        r.font.color.rgb = pure_black
+        _apply_font_to_run(r, academic_font)
+
+    if author_block.authors:
+        auth_p = document.add_paragraph()
+        auth_p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        auth_p.paragraph_format.first_line_indent = Pt(0)
+        auth_p.paragraph_format.line_spacing = Pt(13.0)
+        auth_p.paragraph_format.space_before = Pt(0)
+        auth_p.paragraph_format.space_after = Pt(3)
+        for item in author_block.authors:
+            has_comma_before_marker = item.trailing_separator.startswith(", ")
+            name_text = f"{item.name}," if has_comma_before_marker else item.name
+            r_name = auth_p.add_run(name_text)
+            r_name.font.name = academic_font
+            r_name.font.size = Pt(11.0)
+            r_name.font.color.rgb = pure_black
+            _apply_font_to_run(r_name, academic_font)
+
+            if item.markers:
+                r_sup = auth_p.add_run(item.markers)
+                r_sup.font.name = academic_font
+                r_sup.font.size = Pt(8.0)
+                r_sup.font.superscript = True
+                r_sup.font.color.rgb = pure_black
+                _apply_font_to_run(r_sup, academic_font)
+
+            rest_sep = (
+                item.trailing_separator[1:]
+                if has_comma_before_marker
+                else item.trailing_separator
+            )
+            if rest_sep:
+                r_sep = auth_p.add_run(rest_sep)
+                r_sep.font.name = academic_font
+                r_sep.font.size = Pt(11.0)
+                r_sep.font.color.rgb = pure_black
+                _apply_font_to_run(r_sep, academic_font)
+
+        # Author footnotes are placed in sec1.first_page_footer (Column 1 bottom, unnumbered)
+
+    # Centered grouped affiliations line directly beneath author line
+    if author_block.affiliations:
+        aff_p = document.add_paragraph()
+        aff_p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        aff_p.paragraph_format.first_line_indent = Pt(0)
+        aff_p.paragraph_format.line_spacing = Pt(12.0)
+        aff_p.paragraph_format.space_before = Pt(0)
+        aff_p.paragraph_format.space_after = Pt(18)
+        for idx, aff_item in enumerate(author_block.affiliations):
+            if idx > 0:
+                r_sp = aff_p.add_run("   ")
+                r_sp.font.name = academic_font
+                r_sp.font.size = Pt(10.0)
+                _apply_font_to_run(r_sp, academic_font)
+            if aff_item.marker:
+                r_mk = aff_p.add_run(aff_item.marker)
+                r_mk.font.name = academic_font
+                r_mk.font.size = Pt(8.0)
+                r_mk.font.superscript = True
+                r_mk.font.color.rgb = pure_black
+                _apply_font_to_run(r_mk, academic_font)
+            r_tx = aff_p.add_run(aff_item.text)
+            r_tx.font.name = academic_font
+            r_tx.font.size = Pt(10.0)
+            r_tx.font.color.rgb = pure_black
+            _apply_font_to_run(r_tx, academic_font)
+
+        # Author footnotes already rendered in sec1.first_page_footer
+    elif author_block.authors:
+        # Preserve spacing before two-column body when no affiliations were supplied
+        auth_p.paragraph_format.space_after = Pt(16)
+
+    # Section 2: Continuous break into 2-column body (12pt = 240 twips gutter)
+    sec2 = document.add_section(WD_SECTION.CONTINUOUS)
+    sec2.page_width = Inches(8.5)
+    sec2.page_height = Inches(11.0)
+    sec2.top_margin = Inches(0.72)
+    sec2.bottom_margin = Inches(0.75)
+    sec2.left_margin = Inches(0.68)
+    sec2.right_margin = Inches(0.68)
+    sec2.header_distance = Inches(0.25)
+    sec2.footer_distance = Inches(0.35)
+
+    sectPr = sec2._sectPr
+    cols = sectPr.xpath("./w:cols")
+    col_elem = cols[0] if cols else OxmlElement("w:cols")
+    if not cols:
+        sectPr.append(col_elem)
+    col_elem.set(qn("w:num"), "2")
+    col_elem.set(qn("w:space"), "240")
+    col_elem.set(qn("w:equalWidth"), "1")
+
+    # Abstract inside Column 1: 9pt bold, 10pt leading, 10pt first-line indent
+    if paper.abstract and paper.abstract.strip():
+        abs_p = document.add_paragraph()
+        abs_p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        abs_p.paragraph_format.line_spacing = Pt(10.0)
+        abs_p.paragraph_format.first_line_indent = Pt(10.0)
+        abs_p.paragraph_format.space_before = Pt(0)
+        abs_p.paragraph_format.space_after = Pt(10)
+
+        r_head = abs_p.add_run("Abstract")
+        r_head.font.name = academic_font
+        r_head.font.size = Pt(9.0)
+        r_head.font.bold = True
+        r_head.font.italic = True
+        r_head.font.color.rgb = pure_black
+        _apply_font_to_run(r_head, academic_font)
+
+        r_text = abs_p.add_run(f"—{paper.abstract.strip()}")
+        r_text.font.name = academic_font
+        r_text.font.size = Pt(9.0)
+        r_text.font.bold = True
+        r_text.font.color.rgb = pure_black
+        _apply_font_to_run(r_text, academic_font)
+
+    # Optional Index Terms (disabled by default for reference parity)
+    if getattr(paper, "include_index_terms", None) is True and paper.keywords:
+        kw_p = document.add_paragraph()
+        kw_p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        kw_p.paragraph_format.line_spacing = Pt(10.0)
+        kw_p.paragraph_format.first_line_indent = Pt(10.0)
+        kw_p.paragraph_format.space_after = Pt(10)
+        kw_head = kw_p.add_run("Index Terms")
+        kw_head.font.name = academic_font
+        kw_head.font.size = Pt(9.0)
+        kw_head.font.bold = True
+        kw_head.font.italic = True
+        kw_head.font.color.rgb = pure_black
+        _apply_font_to_run(kw_head, academic_font)
+        kw_text = kw_p.add_run(f"—{', '.join(paper.keywords)}")
+        kw_text.font.name = academic_font
+        kw_text.font.size = Pt(9.0)
+        kw_text.font.bold = True
+        kw_text.font.color.rgb = pure_black
+        _apply_font_to_run(kw_text, academic_font)
+
+    # Collect footnote definitions across all sections so [^n] markers resolve cleanly
+    all_fn_defs: dict[str, str] = {}
+    cleaned_sections_content: dict[str, str] = {}
+    for sec in paper.sections:
+        cleaned_text, defs = extract_markdown_footnotes(sec.content)
+        cleaned_sections_content[sec.id] = cleaned_text
+        all_fn_defs.update(defs)
+
+    def _on_docx_footnote(paragraph: Any, fn_id: str) -> None:
+        fn_text = all_fn_defs.get(fn_id)
+        if fn_text:
+            fn_manager.add_footnote_ref(paragraph, fn_text, unnumbered=False)
+        else:
+            r_fb = paragraph.add_run(fn_id)
+            r_fb.font.name = academic_font
+            r_fb.font.size = Pt(7.0)
+            r_fb.font.superscript = True
+            r_fb.font.color.rgb = pure_black
+            _apply_font_to_run(r_fb, academic_font)
+
+    # Partition sections into body, references, and appendices
+    ref_section = next(
+        (
+            sec
+            for sec in paper.sections
+            if sec.id.lower() in ("references", "bibliography")
+            or sec.heading.strip().lower() in ("references", "bibliography", "6. references")
+        ),
+        None,
+    )
+    body_sections = [
+        sec
+        for sec in paper.sections
+        if sec.id.lower() not in ("references", "bibliography")
+        and sec.heading.strip().lower() not in ("references", "bibliography", "6. references")
+        and not is_appendix_section(sec.id, sec.heading)
+    ]
+    appendix_sections = [
+        sec for sec in paper.sections if is_appendix_section(sec.id, sec.heading)
+    ]
+
+    figure_lookup: dict[str, Any] = {}
+    if paper.figures:
+        for fig in paper.figures:
+            figure_lookup[fig.id] = fig
+            fig_canonical_id = getattr(fig, "figure_id", None)
+            if isinstance(fig_canonical_id, str) and fig_canonical_id:
+                figure_lookup[fig_canonical_id] = fig
+            figure_lookup[fig.filename] = fig
+
+    eq_counter = 1
+    fig_counter = [0]
+    tbl_counter = [0]
+
+    for sec_idx, section in enumerate(body_sections, start=1):
+        clean_title = clean_heading_text(section.heading)
+        heading_text = format_ieeetran_heading_1(sec_idx, clean_title)
+        _add_ieeetran_small_caps_heading(
+            document,
+            heading_text,
+            space_before_pt=10.0 if sec_idx == 1 else 12.0,
+            space_after_pt=5.0,
+            level=1,
+        )
+        blocks = parse_markdown_blocks(cleaned_sections_content.get(section.id, section.content))
+        eq_counter = render_blocks_to_docx(
+            document,
+            blocks,
+            section_index=sec_idx,
+            numbered=True,
+            academic_font=academic_font,
+            two_column=True,
+            template_id=IEEETRAN_TEMPLATE_ID,
+            figure_lookup=figure_lookup,
+            equation_counter=eq_counter,
+            footnote_callback=_on_docx_footnote,
+            figure_counter=fig_counter,
+            table_counter=tbl_counter,
+        )
+
+    # Publication Statements (bold run-in labels: Data Availability., Supplementary Material., etc.)
+    pub_stmts = getattr(paper, "publication_statements", None)
+    if pub_stmts is not None:
+        stmt_pairs = [
+            ("Data Availability.", getattr(pub_stmts, "data_availability", None)),
+            ("Supplementary Material.", getattr(pub_stmts, "supplementary_material", None)),
+            ("Funding.", getattr(pub_stmts, "funding", None)),
+            ("Conflict of Interest.", getattr(pub_stmts, "conflict_of_interest", None)),
+            ("Acknowledgments.", getattr(pub_stmts, "acknowledgments", None)),
+        ]
+        for label, value in stmt_pairs:
+            if value and value.strip():
+                sp = document.add_paragraph()
+                sp.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+                sp.paragraph_format.line_spacing = Pt(12.0)
+                sp.paragraph_format.first_line_indent = Pt(10.0)
+                sp.paragraph_format.space_before = Pt(3)
+                sp.paragraph_format.space_after = Pt(0.5)
+                r_lbl = sp.add_run(label)
+                r_lbl.font.name = academic_font
+                r_lbl.font.size = Pt(10.0)
+                r_lbl.font.bold = True
+                r_lbl.font.color.rgb = pure_black
+                _apply_font_to_run(r_lbl, academic_font)
+                r_val = sp.add_run(f" {value.strip()}")
+                r_val.font.name = academic_font
+                r_val.font.size = Pt(10.0)
+                r_val.font.color.rgb = pure_black
+                _apply_font_to_run(r_val, academic_font)
+
+    # References (9pt, 10pt leading, 20pt hanging indent, italicized venues)
+    if paper.references:
+        _add_ieeetran_small_caps_heading(
+            document, "REFERENCES", space_before_pt=12.0, space_after_pt=5.0, level=1
+        )
+        for ref_idx, reference in enumerate(paper.references, start=1):
+            ref_num = reference.citation_number or ref_idx
+            segments = format_ieee_reference_segments(reference, ref_num)
+            ref_p = document.add_paragraph()
+            ref_p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+            ref_p.paragraph_format.left_indent = Pt(20.0)
+            ref_p.paragraph_format.first_line_indent = Pt(-20.0)
+            ref_p.paragraph_format.line_spacing = Pt(10.0)
+            ref_p.paragraph_format.space_after = Pt(0.5)
+            for seg_text, is_italic in segments:
+                r_seg = ref_p.add_run(seg_text)
+                r_seg.font.name = academic_font
+                r_seg.font.size = Pt(9.0)
+                r_seg.font.italic = is_italic
+                r_seg.font.color.rgb = pure_black
+                _apply_font_to_run(r_seg, academic_font)
+    elif ref_section:
+        _add_ieeetran_small_caps_heading(
+            document, "REFERENCES", space_before_pt=12.0, space_after_pt=5.0, level=1
+        )
+        blocks = parse_markdown_blocks(
+            cleaned_sections_content.get(ref_section.id, ref_section.content)
+        )
+        render_blocks_to_docx(
+            document,
+            blocks,
+            section_index=len(body_sections) + 1,
+            numbered=False,
+            academic_font=academic_font,
+            two_column=True,
+            template_id=IEEETRAN_TEMPLATE_ID,
+            footnote_callback=_on_docx_footnote,
+        )
+
+    # Appendices (centered 2-line small-caps headings, independent lettering A, B, ...)
+    for app_idx, app_sec in enumerate(appendix_sections, start=1):
+        label_line, title_line = format_ieeetran_appendix_heading(app_idx, app_sec.heading)
+        _add_ieeetran_small_caps_heading(
+            document, label_line, space_before_pt=14.0, space_after_pt=1.0, level=1
+        )
+        _add_ieeetran_small_caps_heading(
+            document, title_line, space_before_pt=0.0, space_after_pt=6.0, level=1
+        )
+        app_blocks = parse_markdown_blocks(
+            cleaned_sections_content.get(app_sec.id, app_sec.content)
+        )
+        eq_counter = render_blocks_to_docx(
+            document,
+            app_blocks,
+            section_index=len(body_sections) + app_idx,
+            numbered=True,
+            academic_font=academic_font,
+            two_column=True,
+            template_id=IEEETRAN_TEMPLATE_ID,
+            figure_lookup=figure_lookup,
+            equation_counter=eq_counter,
+            footnote_callback=_on_docx_footnote,
+            figure_counter=fig_counter,
+            table_counter=tbl_counter,
+        )
+
+    if review_notes:
+        _add_ieeetran_small_caps_heading(
+            document, "AUTHOR REVIEW NOTES", space_before_pt=12.0, space_after_pt=4.0, level=1
+        )
+        for n_idx, note in enumerate(review_notes, start=1):
+            p = document.add_paragraph()
+            p.paragraph_format.left_indent = Inches(0.18)
+            p.paragraph_format.space_before = Pt(2)
+            p.paragraph_format.space_after = Pt(2)
+            num_run = p.add_run(f"{n_idx}. [{note['section']}] ")
+            num_run.font.name = academic_font
+            num_run.font.bold = True
+            num_run.font.size = Pt(8.5)
+            _apply_font_to_run(num_run, academic_font)
+            msg_run = p.add_run(note["message"])
+            msg_run.font.name = academic_font
+            msg_run.font.size = Pt(8.5)
+            _apply_font_to_run(msg_run, academic_font)
+
+    fn_manager.finalize()
     return document
 
 

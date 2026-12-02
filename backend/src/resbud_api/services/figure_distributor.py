@@ -8,6 +8,9 @@ from resbud_api.domain.models import PaperDraft, PaperSection, ReviewWarning, St
 from resbud_api.services.figure_planner import clean_ieee_caption_text
 
 FIGURE_TAG_PATTERN = re.compile(r"!\[(.*?)\]\((.*?)\)")
+FIGURE_ANCHOR_PATTERN = re.compile(
+    r"(?:<!--\s*FIG_ANCHOR:\s*([A-Za-z0-9_-]+)\s*-->|\[\[FIG_ANCHOR:([A-Za-z0-9_-]+)\]\])"
+)
 
 
 def _extract_figure_id_or_src(match: re.Match[str]) -> tuple[str, str]:
@@ -27,20 +30,40 @@ def distribute_and_reindex_figures(paper: PaperDraft) -> PaperDraft:
     if not paper.figures:
         return paper
 
-    figures_by_id = {f.id: f for f in paper.figures}
+    figures_by_id: dict[str, StructuredFigure] = {}
+    for f in paper.figures:
+        figures_by_id[f.id] = f
+        if f.figure_id:
+            figures_by_id[f.figure_id] = f
     figures_by_filename = {f.filename: f for f in paper.figures}
+
+    # Resolve any structured figure anchor nodes (<!-- FIG_ANCHOR: FIG-... --> or [[FIG_ANCHOR:FIG-...]])
+    # into markdown figure tags before placement & sequential numbering.
+    resolved_anchor_sections: list[PaperSection] = []
+    for sec in paper.sections:
+        def _resolve_anchor(m: re.Match[str]) -> str:
+            anchor_id = (m.group(1) or m.group(2) or "").strip()
+            fig = figures_by_id.get(anchor_id)
+            if fig and fig.placement_status not in ("omitted", "rejected"):
+                pure_cap = clean_ieee_caption_text(fig.caption)
+                return f"\n\n![{pure_cap}]({fig.id})\n\n"
+            return ""
+
+        resolved_content = FIGURE_ANCHOR_PATTERN.sub(_resolve_anchor, sec.content)
+        resolved_content = re.sub(r"\n{3,}", "\n\n", resolved_content).strip()
+        resolved_anchor_sections.append(sec.model_copy(update={"content": resolved_content}))
 
     updated_sections: list[PaperSection] = []
     # Set of figure IDs already placed in the document
     placed_figure_ids: set[str] = set()
 
     # Step 1: Detect which figures are already embedded in sections
-    for sec in paper.sections:
+    for sec in resolved_anchor_sections:
         matches = FIGURE_TAG_PATTERN.findall(sec.content)
         for _, src in matches:
             src_clean = src.strip()
             if src_clean in figures_by_id:
-                placed_figure_ids.add(src_clean)
+                placed_figure_ids.add(figures_by_id[src_clean].id)
             elif src_clean in figures_by_filename:
                 placed_figure_ids.add(figures_by_filename[src_clean].id)
 
@@ -48,7 +71,7 @@ def distribute_and_reindex_figures(paper: PaperDraft) -> PaperDraft:
     active_unplaced = [
         f
         for f in paper.figures
-        if f.id not in placed_figure_ids and f.placement_status not in ("omitted",)
+        if f.id not in placed_figure_ids and f.placement_status not in ("omitted", "rejected")
     ]
 
     # Map unplaced figures to sections
@@ -82,7 +105,7 @@ def distribute_and_reindex_figures(paper: PaperDraft) -> PaperDraft:
             section_unplaced_map.setdefault(target_sec_id, []).append(fig)
 
     # Inject figures into their assigned sections
-    for sec in paper.sections:
+    for sec in resolved_anchor_sections:
         to_inject = section_unplaced_map.get(sec.id, [])
         if not to_inject:
             updated_sections.append(sec)
@@ -142,6 +165,11 @@ def distribute_and_reindex_figures(paper: PaperDraft) -> PaperDraft:
                 chronological_figures.append((fig_obj, caption_text, src))
                 current_number += 1
 
+    use_colon_caption = (
+        getattr(paper, "document_template", "default") == "ieeetran_research_article"
+    )
+    caption_sep = ":" if use_colon_caption else "."
+
     # Step 4: Rewrite figure markdown tags and normalize in-text citations in all sections
     final_sections: list[PaperSection] = []
     duplicate_warnings: list[ReviewWarning] = []
@@ -150,7 +178,7 @@ def distribute_and_reindex_figures(paper: PaperDraft) -> PaperDraft:
         content = sec.content
         current_section_id = sec.id
 
-        # 4a. Replace figure markdown tags with IEEE format: ![Fig. {N}. {Caption}](id)
+        # 4a. Replace figure markdown tags with IEEE format: ![Fig. {N}. {Caption}](id) or ![Fig. {N}: {Caption}](id)
         def _replace_figure_tag(
             match: re.Match[str], section_id: str = current_section_id
         ) -> str:
@@ -174,21 +202,57 @@ def distribute_and_reindex_figures(paper: PaperDraft) -> PaperDraft:
                 num = reindexed_id_to_num[fig.id]
                 # Metadata is authoritative; never render a divergent marker caption.
                 pure_cap = clean_ieee_caption_text(fig.caption)
-                return f"![Fig. {num}. {pure_cap}]({fig.id})"
+                return f"![Fig. {num}{caption_sep} {pure_cap}]({fig.id})"
             return match.group(0)
 
         content = FIGURE_TAG_PATTERN.sub(_replace_figure_tag, content)
 
-        # 4b. Normalize in-text citations to IEEE style ("Fig. N")
+        # 4b. Normalize in-text citations to IEEE style ("Fig. N") outside markdown image tags
+        prior_orders = [
+            figures_by_id[fid].figure_order
+            for fid in reindexed_id_to_num
+            if fid in figures_by_id and figures_by_id[fid].figure_order
+        ]
+        distinct_prior_orders = len(prior_orders) == len(reindexed_id_to_num) and len(set(prior_orders)) == len(prior_orders)
+        old_to_new_num: dict[int, int] = {}
+        parts = FIGURE_TAG_PATTERN.split(content)
         for fig_id, num in reindexed_id_to_num.items():
             matched_fig = figures_by_id.get(fig_id)
             if matched_fig:
-                # Replace explicit figure ID references (e.g. FIG-001 or fig_1 in prose)
-                content = re.sub(
-                    rf"\b{re.escape(fig_id)}\b(?!\))",
-                    f"Fig. {num}",
-                    content,
+                if distinct_prior_orders and matched_fig.figure_order and matched_fig.figure_order != num:
+                    old_to_new_num[matched_fig.figure_order] = num
+                for idx in range(0, len(parts), 3):
+                    parts[idx] = re.sub(rf"\b{re.escape(fig_id)}\b", f"Fig. {num}", parts[idx])
+                    if matched_fig.figure_id and matched_fig.figure_id != fig_id:
+                        parts[idx] = re.sub(
+                            rf"\b{re.escape(matched_fig.figure_id)}\b",
+                            f"Fig. {num}",
+                            parts[idx],
+                        )
+
+        # Update stale in-text "Fig. K" / "Figure K" numbers when figures were reordered
+        if old_to_new_num:
+            def _remap_inline_fig_num(
+                m: re.Match[str], mapping: dict[int, int] = old_to_new_num
+            ) -> str:
+                prefix, old_n_str = m.group(1), m.group(2)
+                old_n = int(old_n_str)
+                new_n = mapping.get(old_n, old_n)
+                return f"{prefix}{new_n}"
+
+            for idx in range(0, len(parts), 3):
+                parts[idx] = re.sub(
+                    r"\b((?:Fig\.?|Figure)\s+)(\d+)\b",
+                    _remap_inline_fig_num,
+                    parts[idx],
                 )
+
+        rebuilt: list[str] = []
+        for idx in range(0, len(parts), 3):
+            rebuilt.append(parts[idx])
+            if idx + 2 < len(parts):
+                rebuilt.append(f"![{parts[idx + 1]}]({parts[idx + 2]})")
+        content = "".join(rebuilt)
 
         final_sections.append(sec.model_copy(update={"content": content}))
 
@@ -204,7 +268,7 @@ def distribute_and_reindex_figures(paper: PaperDraft) -> PaperDraft:
         if fig.id in reindexed_id_to_num:
             num = reindexed_id_to_num[fig.id]
             pure_cap = clean_ieee_caption_text(fig.caption)
-            ieee_cap = f"Fig. {num}. {pure_cap}"
+            ieee_cap = f"Fig. {num}{caption_sep} {pure_cap}"
             referenced = bool(
                 re.search(rf"\b(?:Fig\.?|Figure)\s*{num}\b", text_without_markers, re.I)
             )

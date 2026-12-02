@@ -12,6 +12,8 @@ from resbud_api.core.rate_limit import check_rate_limit
 from resbud_api.domain.models import (
     DocumentExtractRequest,
     DocumentExtractResponse,
+    FigurePlanRequest,
+    FigurePlanResponse,
     ResearchAnalysisRequest,
     ResearchAnalysisResponse,
 )
@@ -21,6 +23,8 @@ from resbud_api.services.analysis import (
     assess_research_quality,
     extract_document_text,
 )
+from resbud_api.services.figure_analyzer import analyze_figures
+from resbud_api.services.figure_planner import plan_figure_placements
 
 router = APIRouter(prefix="/api/v1", tags=["Analysis & Ingestion"])
 
@@ -82,3 +86,30 @@ async def extract_document_endpoint(
         text=text,
         char_count=len(text),
     )
+
+
+@router.post(
+    "/figures/analyze-plan",
+    response_model=FigurePlanResponse,
+    operation_id="analyzeAndPlanFigures",
+    dependencies=[Depends(check_rate_limit), Depends(get_current_user)],
+)
+async def analyze_and_plan_figures_endpoint(
+    request: FigurePlanRequest,
+) -> FigurePlanResponse:
+    """Analyze figure assets and return a structured semantic placement plan for user review."""
+    analyzed = analyze_figures(
+        figures=request.figures,
+        available_sections=request.section_ids,
+    )
+    planned = plan_figure_placements(
+        figures=analyzed,
+        section_ids=request.section_ids,
+        document_template=request.document_template,
+    )
+    warnings: list[str] = []
+    for fig in planned:
+        if fig.quality_warnings:
+            for w in fig.quality_warnings:
+                warnings.append(f"{fig.figure_id or fig.id}: {w}")
+    return FigurePlanResponse(figures=planned, warnings=warnings)

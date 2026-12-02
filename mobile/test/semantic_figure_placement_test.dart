@@ -165,5 +165,38 @@ void main() {
       expect(draft.figures!.first.id, 'FIG-001');
       expect(draft.toJson()['figures'], isNotNull);
     });
+
+    test('ProjectFigure.generateStableFigureId generates canonical FIG-XXXXX IDs and preserves v5 columns', () {
+      final id1 = ProjectFigure.generateStableFigureId();
+      final id2 = ProjectFigure.generateStableFigureId();
+      expect(id1, matches(RegExp(r'^FIG-[0-9A-F]{5}$')));
+      expect(id2, matches(RegExp(r'^FIG-[0-9A-F]{5}$')));
+      expect(id1, isNot(equals(id2)));
+
+      final fig = ProjectFigure(
+        id: id1,
+        figureId: id1,
+        assetId: 'ASSET-123456',
+        projectId: 'proj_v5',
+        figureNumber: 1,
+        filename: 'arch.png',
+        mimeType: 'image/png',
+        width: 1200,
+        height: 600,
+        fileSize: 4096,
+        caption: 'Fig. 1: System Architecture.',
+        placementPriority: 'high',
+        sourceProvenance: 'user_upload',
+        approvalStatus: 'approved',
+        analysisConfidence: 0.92,
+        storageKey: 'proj_v5/${id1}_arch.png',
+      );
+      final roundTripped = ProjectFigure.fromDatabaseRow(fig.toDatabaseRow());
+      expect(roundTripped.figureId, id1);
+      expect(roundTripped.assetId, 'ASSET-123456');
+      expect(roundTripped.placementPriority, 'high');
+      expect(roundTripped.approvalStatus, 'approved');
+      expect(roundTripped.analysisConfidence, 0.92);
+    });
   });
 }
