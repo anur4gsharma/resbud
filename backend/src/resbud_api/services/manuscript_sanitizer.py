@@ -98,13 +98,6 @@ _HARD_PLACEHOLDER_RE = re.compile(
     r"citation\s+needed|insert\s+(?:a\s+)?(?:citation|reference))\b"
 )
 
-_HARD_PLACEHOLDER_SENTENCE_RE = re.compile(
-    r"(?ix)[^.!?\n]*(?:"
-    r"\b(?:todo|tbd|tba|lorem\s+ipsum)\b"
-    r"|\b(?:placeholder\s+(?:citation|reference|text|value|result)|citation\s+needed)\b"
-    r")[^.!?\n]*(?:[.!?]|$)"
-)
-
 _RAW_JSON_RE = re.compile(
     r'(?s)^\s*\{[\s\S]*"(?:schema_version|sections|content|review_warnings)"\s*:[\s\S]*\}\s*$'
 )
@@ -174,7 +167,9 @@ def _strip_meta_paragraphs(text: str) -> tuple[str, list[str]]:
         if (
             _PROMPT_RESIDUE_PARAGRAPH_RE.match(stripped)
             or _PROMPT_KEY_RE.search(stripped)
-            or _RAW_JSON_RE.match(stripped)
+            or (
+                stripped.startswith("{") and stripped.endswith("}") and _RAW_JSON_RE.match(stripped)
+            )
         ):
             removed.append(_clip(stripped))
             continue
@@ -190,7 +185,29 @@ def _strip_meta_sentences(text: str) -> tuple[str, list[str]]:
         return " "
 
     text = _META_SENTENCE_RE.sub(_replace, text)
-    text = _HARD_PLACEHOLDER_SENTENCE_RE.sub(_replace, text)
+    if _HARD_PLACEHOLDER_RE.search(text):
+        parts = re.split(r"([.!?\n]+)", text)
+        kept_parts: list[str] = []
+        idx = 0
+        while idx < len(parts):
+            segment = parts[idx]
+            delim = parts[idx + 1] if idx + 1 < len(parts) else ""
+            if segment and _HARD_PLACEHOLDER_RE.search(segment):
+                if "data:" in segment and ";base64," in segment:
+                    kept_parts.append(segment)
+                    if delim:
+                        kept_parts.append(delim)
+                else:
+                    removed.append(_clip(segment + delim))
+                    kept_parts.append(" ")
+                    if "\n" in delim:
+                        kept_parts.append("\n" * delim.count("\n"))
+            else:
+                kept_parts.append(segment)
+                if delim:
+                    kept_parts.append(delim)
+            idx += 2
+        text = "".join(kept_parts)
     return text, removed
 
 

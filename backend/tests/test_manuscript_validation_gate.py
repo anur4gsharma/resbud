@@ -474,3 +474,21 @@ def test_export_removes_internal_instructions_from_every_rendered_field() -> Non
     assert "Insert your verified" not in pdf_text
     assert "[Note:" not in pdf_text
     assert "The introduction states the research question." in pdf_text
+
+
+def test_sanitizer_handles_large_base64_figure_uri_in_linear_time() -> None:
+    """Large base64 data URIs without sentence delimiters must not trigger regex backtracking."""
+    import time
+
+    large_markdown = (
+        "![Architecture](data:image/png;base64,"
+        + "A" * 100_000
+        + ")\n\nProse before.\n\nTODO remove this."
+    )
+    t0 = time.monotonic()
+    cleaned, removed = sanitize_manuscript_text(large_markdown)
+    elapsed = time.monotonic() - t0
+    assert elapsed < 1.0
+    assert "data:image/png;base64," in cleaned
+    assert "TODO" not in cleaned
+    assert any("TODO" in item for item in removed)
