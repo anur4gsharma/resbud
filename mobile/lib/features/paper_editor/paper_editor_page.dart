@@ -1279,8 +1279,8 @@ class _PaperEditorPageState extends State<PaperEditorPage> {
           project: widget.project,
           repository: widget.repository,
           generationApi: widget.generationApi,
-          exportApi: widget.exportApi,
-          fileSaver: widget.fileSaver,
+          exportApi: _exportApi,
+          fileSaver: _fileSaver,
           onOpenVersion: (version, mode) {
             _loadVersion(version);
             setState(() => _workspaceMode = mode);

@@ -115,69 +115,72 @@ class _ManuscriptVersionsPageState extends State<ManuscriptVersionsPage> {
     }
   }
 
-  Future<void> _downloadDocx(PaperVersion version) async {
-    if (_isExporting) return;
-    setState(() {
-      _isExporting = true;
-      _exportingVersionId = version.id;
-    });
-    try {
-      final exportApi = widget.exportApi ?? DocxExportApiClient.fromEnvironment();
-      final fileSaver = widget.fileSaver ?? LocalDocxFileSaver();
-      final result = await exportPaperVersionDocx(
-        repository: widget.repository,
-        exportApi: exportApi,
-        versionId: version.id,
-      );
-      final title = version.versionTitle.isNotEmpty ? version.versionTitle : _project.title;
-      final safeBase = title.replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_');
-      final filename = '${safeBase}_v${version.versionNumber}.docx';
-      final savedPath = await fileSaver.saveDocx(
-        bytes: result.bytes,
-        suggestedFilename: result.suggestedFilename.isNotEmpty ? result.suggestedFilename : filename,
-      );
-      _showMessage('Exported Version ${version.versionNumber} DOCX: $savedPath');
-    } on Object catch (error) {
-      _showMessage('Failed to export Version ${version.versionNumber} DOCX: $error', isError: true);
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isExporting = false;
-          _exportingVersionId = null;
-        });
-      }
-    }
-  }
+  String? _exportingFormat;
 
-  Future<void> _downloadPdf(PaperVersion version) async {
+  Future<void> _downloadDocx(PaperVersion version) => _exportVersion(version, isPdf: false);
+
+  Future<void> _downloadPdf(PaperVersion version) => _exportVersion(version, isPdf: true);
+
+  Future<void> _exportVersion(PaperVersion version, {required bool isPdf}) async {
     if (_isExporting) return;
+    final formatLabel = isPdf ? 'PDF' : 'DOCX';
     setState(() {
       _isExporting = true;
       _exportingVersionId = version.id;
+      _exportingFormat = formatLabel;
     });
+    _showMessage('Exporting Version ${version.versionNumber} to $formatLabel…');
     try {
-      final exportApi = widget.exportApi ?? DocxExportApiClient.fromEnvironment();
+      final exportApi = widget.exportApi ??
+          DocxExportApiClient.fromEnvironment(
+            tokenProvider: () => widget.repository.getSetting('session_bearer_token'),
+          );
       final fileSaver = widget.fileSaver ?? LocalDocxFileSaver();
-      final result = await exportPaperVersionPdf(
-        repository: widget.repository,
-        exportApi: exportApi,
-        versionId: version.id,
-      );
       final title = version.versionTitle.isNotEmpty ? version.versionTitle : _project.title;
       final safeBase = title.replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_');
-      final filename = '${safeBase}_v${version.versionNumber}.pdf';
-      final savedPath = await fileSaver.savePdf(
-        bytes: result.bytes,
-        suggestedFilename: result.suggestedFilename.isNotEmpty ? result.suggestedFilename : filename,
+      final String savedPath;
+      if (isPdf) {
+        final result = await exportPaperVersionPdf(
+          repository: widget.repository,
+          exportApi: exportApi,
+          versionId: version.id,
+        );
+        final filename = '${safeBase}_v${version.versionNumber}.pdf';
+        savedPath = await fileSaver.savePdf(
+          bytes: result.bytes,
+          suggestedFilename:
+              result.suggestedFilename.isNotEmpty ? result.suggestedFilename : filename,
+        );
+      } else {
+        final result = await exportPaperVersionDocx(
+          repository: widget.repository,
+          exportApi: exportApi,
+          versionId: version.id,
+        );
+        final filename = '${safeBase}_v${version.versionNumber}.docx';
+        savedPath = await fileSaver.saveDocx(
+          bytes: result.bytes,
+          suggestedFilename:
+              result.suggestedFilename.isNotEmpty ? result.suggestedFilename : filename,
+        );
+      }
+      _showMessage('Exported Version ${version.versionNumber} $formatLabel: $savedPath');
+    } on DocxExportFailure catch (failure) {
+      _showMessage(
+        'Failed to export Version ${version.versionNumber} $formatLabel: ${failure.userMessage}',
+        isError: true,
       );
-      _showMessage('Exported Version ${version.versionNumber} PDF: $savedPath');
     } on Object catch (error) {
-      _showMessage('Failed to export Version ${version.versionNumber} PDF: $error', isError: true);
+      _showMessage(
+        'Failed to export Version ${version.versionNumber} $formatLabel: $error',
+        isError: true,
+      );
     } finally {
       if (mounted) {
         setState(() {
           _isExporting = false;
           _exportingVersionId = null;
+          _exportingFormat = null;
         });
       }
     }
@@ -596,13 +599,25 @@ class _ManuscriptVersionsPageState extends State<ManuscriptVersionsPage> {
                 OutlinedButton.icon(
                   key: ValueKey('mv-docx-${version.versionNumber}'),
                   onPressed: isBusy ? null : () => _downloadDocx(version),
-                  icon: const Icon(Icons.description_outlined, size: 16),
+                  icon: isBusy && _exportingFormat == 'DOCX'
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.description_outlined, size: 16),
                   label: const Text('Download DOCX'),
                 ),
                 OutlinedButton.icon(
                   key: ValueKey('mv-pdf-${version.versionNumber}'),
                   onPressed: isBusy ? null : () => _downloadPdf(version),
-                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
+                  icon: isBusy && _exportingFormat == 'PDF'
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.picture_as_pdf_outlined, size: 16),
                   label: const Text('Download PDF'),
                 ),
               ],

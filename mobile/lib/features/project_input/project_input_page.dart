@@ -1061,8 +1061,8 @@ class _ProjectInputPageState extends State<ProjectInputPage> {
           project: _currentProject,
           repository: widget.repository,
           generationApi: widget.generationApi,
-          exportApi: widget.exportApi,
-          fileSaver: widget.fileSaver,
+          exportApi: _exportApi,
+          fileSaver: _fileSaver,
           onOpenVersion: (version, mode) => _viewVersion(version, mode: mode),
           onVersionRestored: (restored) {
             setState(() {
