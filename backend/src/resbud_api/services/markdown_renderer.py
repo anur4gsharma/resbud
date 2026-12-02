@@ -904,7 +904,6 @@ def parse_markdown_blocks(content: str) -> list[MarkdownBlock]:
             and not re.match(r"^\d+\.\s+", lines[i].strip())
             and not BLOCK_MATH_PATTERN.match(lines[i].strip())
             and not re.match(r"^\\begin\{[a-zA-Z0-9*]+\}", lines[i].strip())
-            and not lines[i].strip().startswith("![")
             and not (
                 FIGURE_TAG_PATTERN.match(lines[i].strip())
                 and (m := FIGURE_TAG_PATTERN.match(lines[i].strip())) is not None
@@ -936,6 +935,9 @@ def parse_markdown_blocks(content: str) -> list[MarkdownBlock]:
                     blocks.extend(extract_equation_blocks_from_paragraph(after))
             else:
                 blocks.extend(extract_equation_blocks_from_paragraph(para_text))
+        else:
+            # Defensive progress guarantee so malformed markdown can never wedge the parser.
+            i += 1
 
     return _strip_post_equation_punctuation(blocks)
 

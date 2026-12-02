@@ -363,3 +363,16 @@ def test_fixture_9_and_10_long_caption_and_mixed_png_jpg_webp() -> None:
     assert "Fig. 1:" in pdf_text
     assert "Fig. 2:" in pdf_text
     assert "Fig. 3:" in pdf_text
+
+
+def test_parse_markdown_blocks_handles_non_standalone_image_lines_without_hanging() -> None:
+    """Lines starting with '![' that have trailing prose or unclosed brackets must not hang."""
+    from resbud_api.services.markdown_renderer import (
+        FigureBlock,
+        ParagraphBlock,
+        parse_markdown_blocks,
+    )
+
+    blocks = parse_markdown_blocks("![Fig. 1](fig_1) shows the result.\n\n![unclosed bracket")
+    assert any(isinstance(b, FigureBlock) and b.src == "fig_1" for b in blocks)
+    assert any(isinstance(b, ParagraphBlock) for b in blocks)
