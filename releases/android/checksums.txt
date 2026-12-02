@@ -1,1 +1,1 @@
-acb56a215253fcedfe4d913d90f737c720f395afbf49f4361d717b8b3ed91b39  Resbud-release.apk
+b7447c10ed9bee7d6d7db54f4fc3f45c5aec2ab3ab3056c5dd1d7ea150d1ecce  releases/android/Resbud-release.apk
