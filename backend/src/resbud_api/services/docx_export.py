@@ -320,29 +320,32 @@ def _create_document(paper: PaperDraft, review_notes: list[dict[str, str]] | Non
     title_p = document.add_heading(paper.title, level=0)
     _ensure_run_style(title_p, bold=True)
 
-    if paper.author_info and paper.author_info.strip():
-        auth_p = document.add_paragraph()
-        auth_p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        auth_p.paragraph_format.space_before = Pt(2)
-        auth_p.paragraph_format.space_after = Pt(2)
-        r = auth_p.add_run(paper.author_info.strip())
-        r.font.name = "Times New Roman"
-        r.font.size = Pt(11)
-        r.font.bold = True
-        r.font.color.rgb = RGBColor(0, 0, 0)
-        _apply_font_to_run(r, "Times New Roman")
+    if getattr(paper, "authors", None):
+        _render_ieee_authors(document, paper, total_width_dxa=9360)
+    else:
+        if paper.author_info and paper.author_info.strip():
+            auth_p = document.add_paragraph()
+            auth_p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            auth_p.paragraph_format.space_before = Pt(2)
+            auth_p.paragraph_format.space_after = Pt(2)
+            r = auth_p.add_run(paper.author_info.strip())
+            r.font.name = "Times New Roman"
+            r.font.size = Pt(11)
+            r.font.bold = True
+            r.font.color.rgb = RGBColor(0, 0, 0)
+            _apply_font_to_run(r, "Times New Roman")
 
-    if paper.affiliation and paper.affiliation.strip():
-        aff_p = document.add_paragraph()
-        aff_p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        aff_p.paragraph_format.space_before = Pt(0)
-        aff_p.paragraph_format.space_after = Pt(8)
-        r = aff_p.add_run(paper.affiliation.strip())
-        r.font.name = "Times New Roman"
-        r.font.size = Pt(9.5)
-        r.font.italic = True
-        r.font.color.rgb = RGBColor(0, 0, 0)
-        _apply_font_to_run(r, "Times New Roman")
+        if paper.affiliation and paper.affiliation.strip():
+            aff_p = document.add_paragraph()
+            aff_p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            aff_p.paragraph_format.space_before = Pt(0)
+            aff_p.paragraph_format.space_after = Pt(8)
+            r = aff_p.add_run(paper.affiliation.strip())
+            r.font.name = "Times New Roman"
+            r.font.size = Pt(9.5)
+            r.font.italic = True
+            r.font.color.rgb = RGBColor(0, 0, 0)
+            _apply_font_to_run(r, "Times New Roman")
 
     abs_p = document.add_heading("Abstract", level=1)
     _ensure_run_style(abs_p, bold=True)
@@ -437,8 +440,8 @@ def _create_document(paper: PaperDraft, review_notes: list[dict[str, str]] | Non
     return document
 
 
-def _render_ieee_authors(document: Any, paper: PaperDraft) -> None:
-    """Render structured IEEE multi-column author block or legacy author strings."""
+def _render_ieee_authors(document: Any, paper: PaperDraft, total_width_dxa: int = 10440) -> None:
+    """Render structured IEEE multi-column author block matching the ASEP 2 RP reference."""
     authors = getattr(paper, "authors", None)
     affiliations = getattr(paper, "affiliations", None) or []
     aff_map = {aff.id: aff for aff in affiliations}
@@ -447,20 +450,19 @@ def _render_ieee_authors(document: Any, paper: PaperDraft) -> None:
         sorted_authors = sorted(authors, key=lambda a: getattr(a, "order", 1))
         author_count = len(sorted_authors)
         grid = calculate_ieee_author_grid(author_count)
+        max_cols = max(grid) if grid else 1
+        col_width_dxa = int(total_width_dxa / max_cols)
 
         idx = 0
-        total_width_dxa = 10440  # 7.25 inches printable area
-
         for _row_idx, num_cols in enumerate(grid):
             row_authors = sorted_authors[idx : idx + num_cols]
+            row_start_num = idx + 1
             idx += num_cols
-            col_width_dxa = int(total_width_dxa / num_cols)
+            row_width_dxa = col_width_dxa * num_cols
 
             tbl = document.add_table(rows=1, cols=num_cols)
             tblPr = tbl._tbl.tblPr
-            tblPr.append(
-                parse_xml(f'<w:tblW {nsdecls("w")} w:w="{total_width_dxa}" w:type="dxa"/>')
-            )
+            tblPr.append(parse_xml(f'<w:tblW {nsdecls("w")} w:w="{row_width_dxa}" w:type="dxa"/>'))
             tblPr.append(parse_xml(f'<w:jc {nsdecls("w")} w:val="center"/>'))
             tblPr.append(
                 parse_xml(
@@ -477,6 +479,7 @@ def _render_ieee_authors(document: Any, paper: PaperDraft) -> None:
             tblPr.append(parse_xml(f'<w:tblLayout {nsdecls("w")} w:type="fixed"/>'))
 
             for col_i, author in enumerate(row_authors):
+                author_num = row_start_num + col_i
                 cell = tbl.rows[0].cells[col_i]
                 tcPr = cell._tc.get_or_add_tcPr()
                 tcPr.append(
@@ -484,7 +487,6 @@ def _render_ieee_authors(document: Any, paper: PaperDraft) -> None:
                 )
 
                 # Determine affiliation details
-                aff_index_map = {aff.id: str(i + 1) for i, aff in enumerate(affiliations)}
                 author_affs = [aff_map[aid] for aid in author.affiliation_ids if aid in aff_map]
                 display_affs = (
                     author_affs
@@ -492,28 +494,25 @@ def _render_ieee_authors(document: Any, paper: PaperDraft) -> None:
                     else ([affiliations[0]] if len(affiliations) == 1 else [])
                 )
 
-                # Paragraph 1: Name + optional superscript affiliation marker + asterisk
+                # Paragraph 1: Superscript author number + Full Name (+ optional corresponding *)
                 p_name = cell.paragraphs[0]
                 p_name.alignment = WD_ALIGN_PARAGRAPH.CENTER
                 p_name.paragraph_format.space_before = Pt(2)
                 p_name.paragraph_format.space_after = Pt(1)
                 p_name.paragraph_format.line_spacing = 1.0
 
-                r_name = p_name.add_run(author.name.strip())
+                r_num = p_name.add_run(str(author_num))
+                r_num.font.name = "Times New Roman"
+                r_num.font.size = Pt(11)
+                r_num.font.superscript = True
+                r_num.font.bold = False
+                r_num.font.color.rgb = RGBColor(0, 0, 0)
+
+                r_name = p_name.add_run(f" {author.name.strip()}")
                 r_name.font.name = "Times New Roman"
                 r_name.font.size = Pt(11)
                 r_name.font.bold = False
                 r_name.font.color.rgb = RGBColor(0, 0, 0)
-
-                sup_indices = [
-                    aff_index_map[aid] for aid in author.affiliation_ids if aid in aff_index_map
-                ]
-                if len(affiliations) > 1 and sup_indices:
-                    r_sup = p_name.add_run(" " + ",".join(sup_indices))
-                    r_sup.font.name = "Times New Roman"
-                    r_sup.font.size = Pt(8)
-                    r_sup.font.superscript = True
-                    r_sup.font.color.rgb = RGBColor(0, 0, 0)
 
                 if author.is_corresponding:
                     r_star = p_name.add_run("*")
@@ -581,16 +580,6 @@ def _render_ieee_authors(document: Any, paper: PaperDraft) -> None:
                             r_loc.font.name = "Times New Roman"
                             r_loc.font.size = Pt(9)
                             r_loc.font.color.rgb = RGBColor(0, 0, 0)
-                else:
-                    p_unres = cell.add_paragraph()
-                    p_unres.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                    p_unres.paragraph_format.space_before = Pt(0)
-                    p_unres.paragraph_format.space_after = Pt(1)
-                    r_unres = p_unres.add_run("[Unresolved Affiliation]")
-                    r_unres.font.name = "Times New Roman"
-                    r_unres.font.size = Pt(8)
-                    r_unres.font.italic = True
-                    r_unres.font.color.rgb = RGBColor(0x88, 0x88, 0x88)
 
                 # Paragraph 6: Email
                 if author.email and author.email.strip():
@@ -619,7 +608,10 @@ def _render_ieee_authors(document: Any, paper: PaperDraft) -> None:
             if idx < author_count:
                 spacer = document.add_paragraph()
                 spacer.paragraph_format.space_before = Pt(0)
-                spacer.paragraph_format.space_after = Pt(4)
+                spacer.paragraph_format.space_after = Pt(2)
+                spacer.paragraph_format.line_spacing = Pt(4)
+                r_sp = spacer.add_run("")
+                r_sp.font.size = Pt(4)
 
         corresp = [a for a in sorted_authors if a.is_corresponding]
         funding = [a.funding_acknowledgment for a in sorted_authors if a.funding_acknowledgment]

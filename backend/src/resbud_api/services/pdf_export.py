@@ -171,6 +171,118 @@ def export_paper_pdf(
     return result
 
 
+def _build_pdf_author_flowables(
+    paper: PaperDraft,
+    styles: dict[str, ParagraphStyle],
+    printable_w: float,
+) -> list[Any]:
+    """Build responsive centered IEEE author-row Tables matching ASEP 2 RP.docx."""
+    flowables: list[Any] = []
+    authors = getattr(paper, "authors", None)
+    if authors:
+        sorted_authors = sorted(authors, key=lambda a: getattr(a, "order", 1))
+        grid = calculate_ieee_author_grid(len(sorted_authors))
+        max_cols = max(grid) if grid else 1
+        col_w_unit = printable_w / max_cols
+        paper_affs = getattr(paper, "affiliations", None) or []
+        aff_map = {aff.id: aff for aff in paper_affs}
+
+        base_body = styles["Body"]
+        cell_style = ParagraphStyle(
+            "IeeeAuthorCell",
+            parent=base_body,
+            fontName=base_body.fontName,
+            fontSize=11,
+            leading=12.5,
+            alignment=1,  # Center
+            textColor=colors.black,
+        )
+
+        a_idx = 0
+        for num_cols in grid:
+            row_authors = sorted_authors[a_idx : a_idx + num_cols]
+            row_start_num = a_idx + 1
+            a_idx += num_cols
+            cell_data: list[Any] = []
+            for col_i, author in enumerate(row_authors):
+                author_num = row_start_num + col_i
+                name_html = f"<super>{author_num}</super> {html.escape(author.name.strip())}"
+                if author.is_corresponding:
+                    name_html += "<super>*</super>"
+
+                lines = [name_html]
+                if author.role_or_title and author.role_or_title.strip():
+                    lines.append(
+                        f"<font size='9'>{html.escape(author.role_or_title.strip())}</font>"
+                    )
+
+                author_affs = [aff_map[aid] for aid in author.affiliation_ids if aid in aff_map]
+                display_affs = (
+                    author_affs
+                    if author_affs
+                    else ([paper_affs[0]] if len(paper_affs) == 1 else [])
+                )
+
+                for aff_obj in display_affs:
+                    if aff_obj and aff_obj.department and aff_obj.department.strip():
+                        lines.append(
+                            f"<font size='9'><i>{html.escape(aff_obj.department.strip())}</i></font>"
+                        )
+                    if aff_obj and aff_obj.institution and aff_obj.institution.strip():
+                        lines.append(
+                            f"<font size='9'><i>{html.escape(aff_obj.institution.strip())}</i></font>"
+                        )
+                    loc_parts = [
+                        part.strip()
+                        for part in (
+                            aff_obj.city if aff_obj else None,
+                            aff_obj.state if aff_obj else None,
+                            aff_obj.country if aff_obj else None,
+                        )
+                        if part and part.strip()
+                    ]
+                    if loc_parts:
+                        lines.append(f"<font size='9'>{html.escape(', '.join(loc_parts))}</font>")
+
+                if author.email and author.email.strip():
+                    lines.append(f"<font size='9'>{html.escape(author.email.strip())}</font>")
+                if author.orcid and author.orcid.strip():
+                    lines.append(
+                        f"<font size='7' color='#555555'>ORCID: {html.escape(author.orcid.strip())}</font>"
+                    )
+                cell_html = "<br/>".join(lines)
+                cell_data.append(Paragraph(cell_html, cell_style))
+
+            t = Table([cell_data], colWidths=[col_w_unit] * num_cols, hAlign="CENTER")
+            t.setStyle(
+                TableStyle(
+                    [
+                        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                        ("TOPPADDING", (0, 0), (-1, -1), 2),
+                        ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                    ]
+                )
+            )
+            flowables.append(t)
+        return flowables
+
+    if paper.author_info and paper.author_info.strip():
+        flowables.append(
+            Paragraph(html.escape(paper.author_info.strip()), styles.get("Author", styles["Body"]))
+        )
+        if paper.affiliation and paper.affiliation.strip():
+            flowables.append(
+                Paragraph(
+                    html.escape(paper.affiliation.strip()),
+                    styles.get("Affiliation", styles["Body"]),
+                )
+            )
+    return flowables
+
+
 def _export_two_column_academic_pdf(
     paper: PaperDraft,
     review_notes: list[dict[str, str]] | None = None,
@@ -192,83 +304,7 @@ def _export_two_column_academic_pdf(
         front_matter: list[Any] = []
         front_matter.append(Paragraph(html.escape(paper.title), styles["Title"]))
 
-        authors = getattr(paper, "authors", None)
-        if authors:
-            sorted_authors = sorted(authors, key=lambda a: getattr(a, "order", 1))
-            grid = calculate_ieee_author_grid(len(sorted_authors))
-            aff_map = {aff.id: aff for aff in (getattr(paper, "affiliations", None) or [])}
-            a_idx = 0
-            for num_cols in grid:
-                row_authors = sorted_authors[a_idx : a_idx + num_cols]
-                a_idx += num_cols
-                cell_data: list[Any] = []
-                for author in row_authors:
-                    paper_affs = getattr(paper, "affiliations", None) or []
-                    aff_index_map = {aff.id: str(i + 1) for i, aff in enumerate(paper_affs)}
-                    sup_indices = [
-                        aff_index_map[aid] for aid in author.affiliation_ids if aid in aff_index_map
-                    ]
-
-                    name_html = f"<b>{html.escape(author.name)}</b>"
-                    if len(paper_affs) > 1 and sup_indices:
-                        name_html += f"<sup>{','.join(sup_indices)}</sup>"
-                    if author.is_corresponding:
-                        name_html += "<sup>*</sup>"
-
-                    lines = [name_html]
-                    if author.role_or_title:
-                        lines.append(html.escape(author.role_or_title))
-
-                    author_affs = [aff_map[aid] for aid in author.affiliation_ids if aid in aff_map]
-                    display_affs = (
-                        author_affs
-                        if author_affs
-                        else ([paper_affs[0]] if len(paper_affs) == 1 else [])
-                    )
-
-                    for aff_obj in display_affs:
-                        if aff_obj and aff_obj.department:
-                            lines.append(f"<i>{html.escape(aff_obj.department)}</i>")
-                        if aff_obj and aff_obj.institution:
-                            lines.append(f"<i>{html.escape(aff_obj.institution)}</i>")
-                        loc = ", ".join(
-                            filter(
-                                None,
-                                [
-                                    aff_obj.city if aff_obj else None,
-                                    aff_obj.country if aff_obj else None,
-                                ],
-                            )
-                        )
-                        if loc:
-                            lines.append(html.escape(loc))
-
-                    if author.email:
-                        lines.append(html.escape(author.email))
-                    if author.orcid:
-                        lines.append(
-                            f"<font size='7' color='#555555'>ORCID: {html.escape(author.orcid)}</font>"
-                        )
-                    cell_html = "<br/>".join(lines)
-                    cell_data.append(Paragraph(cell_html, styles["Author"]))
-                t = Table([cell_data], colWidths=[printable_w / num_cols] * num_cols)
-                t.setStyle(
-                    TableStyle(
-                        [
-                            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                            ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-                            ("TOPPADDING", (0, 0), (-1, -1), 2),
-                        ]
-                    )
-                )
-                front_matter.append(t)
-        elif paper.author_info and paper.author_info.strip():
-            front_matter.append(Paragraph(html.escape(paper.author_info.strip()), styles["Author"]))
-            if paper.affiliation and paper.affiliation.strip():
-                front_matter.append(
-                    Paragraph(html.escape(paper.affiliation.strip()), styles["Affiliation"])
-                )
+        front_matter.extend(_build_pdf_author_flowables(paper, styles, printable_w))
 
         if paper.abstract.strip():
             front_matter.append(
@@ -861,16 +897,7 @@ def _build_story(
     story.append(Paragraph(html.escape(paper.title), styles["Title"]))
 
     # Author and Affiliation (if supplied)
-    if paper.author_info and paper.author_info.strip():
-        story.append(
-            Paragraph(html.escape(paper.author_info.strip()), styles.get("Author", styles["Body"]))
-        )
-    if paper.affiliation and paper.affiliation.strip():
-        story.append(
-            Paragraph(
-                html.escape(paper.affiliation.strip()), styles.get("Affiliation", styles["Body"])
-            )
-        )
+    story.extend(_build_pdf_author_flowables(paper, styles, letter[0] - 144.0))
 
     # Abstract
     if paper.abstract.strip():
