@@ -47,7 +47,9 @@ def _prepare_export_references(references: list[ReferenceInput]) -> list[Referen
         cleaned_text = cleaned_text.strip()
         if not cleaned_text:
             continue
-        if re.search(r"\b(?:TODO|TBD|TBA|citation needed|placeholder citation)\b", cleaned_text, re.I):
+        if re.search(
+            r"\b(?:TODO|TBD|TBA|citation needed|placeholder citation)\b", cleaned_text, re.I
+        ):
             continue
         prepared.append(reference.model_copy(update={"text": cleaned_text}))
 
@@ -131,7 +133,8 @@ def prepare_paper_for_export(
         cleaned_figures = [
             figure.model_copy(
                 update={
-                    "caption": sanitize_manuscript_text(figure.caption)[0].strip() or figure.caption,
+                    "caption": sanitize_manuscript_text(figure.caption)[0].strip()
+                    or figure.caption,
                     "description": (
                         sanitize_manuscript_text(figure.description)[0].strip()
                         if figure.description

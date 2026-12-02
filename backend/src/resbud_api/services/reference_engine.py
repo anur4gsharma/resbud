@@ -440,7 +440,9 @@ def validate_reference_metadata(ref: ReferenceInput) -> list[str]:
         if re.search(r"\b(?:TBD|TODO|placeholder|citation needed)\b", raw, re.IGNORECASE):
             warnings.append(f"Reference [{ref.id}] contains placeholder citation text.")
         elif len(raw) < 20 or not re.search(r"\b(19\d{2}|20\d{2})\b", raw):
-            warnings.append(f"Reference [{ref.id}] is missing a valid publication year or full bibliographic details.")
+            warnings.append(
+                f"Reference [{ref.id}] is missing a valid publication year or full bibliographic details."
+            )
         if ref.doi and not normalize_doi(ref.doi):
             warnings.append(f"Reference [{ref.id}] has an invalid DOI format: '{ref.doi}'.")
         return warnings
@@ -782,11 +784,18 @@ def process_manuscript_citations_and_bibliography(
                         if matched.authors:
                             first_auth = matched.authors[0].split()[-1]
                         elif matched.text:
-                            am = re.match(r"^(?:\[\d+\]\s*)?([A-Z][A-Za-z\-]+)", matched.text.strip())
+                            am = re.match(
+                                r"^(?:\[\d+\]\s*)?([A-Z][A-Za-z\-]+)", matched.text.strip()
+                            )
                             if am:
                                 first_auth = am.group(1)
                         if first_auth and yr:
-                            et_al = " et al." if (matched.authors and len(matched.authors) > 2) or "et al." in matched.text else ""
+                            et_al = (
+                                " et al."
+                                if (matched.authors and len(matched.authors) > 2)
+                                or "et al." in matched.text
+                                else ""
+                            )
                             apa_parts.append(f"{first_auth}{et_al}, {yr}")
                 if apa_parts:
                     return f"({'; '.join(apa_parts)})"

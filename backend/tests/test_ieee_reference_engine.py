@@ -682,9 +682,7 @@ def test_raw_text_citation_suppresses_false_incomplete_warning_and_preserves_apa
             citation_style="apa_7",
         ),
     )
-    updated, out_warnings = process_manuscript_citations_and_bibliography(
-        paper, brief=brief
-    )
+    updated, out_warnings = process_manuscript_citations_and_bibliography(paper, brief=brief)
     assert "(Robertson, 2009)" in updated.sections[0].content
     assert "[1]" not in updated.sections[0].content
     assert not any(w.code == "REFERENCE_INCOMPLETE" for w in out_warnings)

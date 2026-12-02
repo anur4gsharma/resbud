@@ -302,7 +302,10 @@ def test_figure_registry_is_unique_sequential_and_metadata_driven() -> None:
     distributed = distribute_and_reindex_figures(paper)
 
     assert [figure.figure_order for figure in distributed.figures or []] == [1, 2]
-    assert all(figure.caption.startswith(f"Fig. {figure.figure_order}.") for figure in distributed.figures or [])
+    assert all(
+        figure.caption.startswith(f"Fig. {figure.figure_order}.")
+        for figure in distributed.figures or []
+    )
     assert all(figure.referenced_in_text for figure in distributed.figures or [])
     section_text = "\n\n".join(section.content for section in distributed.sections)
     assert "![Fig. 1. Overview of the data acquisition pipeline.](FIG-001)" in section_text
@@ -348,9 +351,7 @@ def test_figure_distributor_removes_duplicate_placements_and_keeps_metadata_capt
     assert content.count("](FIG-001)") == 1
     assert "![Fig. 1. Authoritative metadata caption.](FIG-001)" in content
     assert "Divergent caption" not in content
-    assert any(
-        "Duplicate placement" in warning.message for warning in distributed.review_warnings
-    )
+    assert any("Duplicate placement" in warning.message for warning in distributed.review_warnings)
 
 
 def test_equation_references_and_math_intervals_validate_cleanly() -> None:

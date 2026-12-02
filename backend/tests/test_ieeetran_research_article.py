@@ -47,7 +47,9 @@ def _app() -> FastAPI:
     return create_app(Settings(environment="test", _env_file=None))
 
 
-def _make_sample_png_data_uri(width: int = 420, height: int = 240, color: tuple[int, int, int] = (30, 80, 160)) -> str:
+def _make_sample_png_data_uri(
+    width: int = 420, height: int = 240, color: tuple[int, int, int] = (30, 80, 160)
+) -> str:
     img = Image.new("RGB", (width, height), color)
     buf = io.BytesIO()
     img.save(buf, format="PNG")

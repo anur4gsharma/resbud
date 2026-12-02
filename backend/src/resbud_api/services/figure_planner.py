@@ -37,12 +37,8 @@ def plan_figure_placements(
         return []
 
     # Filter out omitted (duplicate) or rejected figures
-    active_figures = [
-        f for f in figures if f.placement_status not in ("omitted", "rejected")
-    ]
-    omitted_figures = [
-        f for f in figures if f.placement_status in ("omitted", "rejected")
-    ]
+    active_figures = [f for f in figures if f.placement_status not in ("omitted", "rejected")]
+    omitted_figures = [f for f in figures if f.placement_status in ("omitted", "rejected")]
 
     # Normalize section IDs
     norm_secs = {s.lower().replace("-", "_"): s for s in section_ids}

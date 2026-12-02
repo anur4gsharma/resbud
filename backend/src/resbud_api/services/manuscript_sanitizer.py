@@ -332,7 +332,9 @@ def sanitize_paper_draft(paper: PaperDraft) -> tuple[PaperDraft, list[str]]:
             for figure in paper.figures
         ]
     cleaned_warnings: list[ReviewWarning] = [
-        warning.model_copy(update={"message": _clean("review-warning", warning.message) or warning.message})
+        warning.model_copy(
+            update={"message": _clean("review-warning", warning.message) or warning.message}
+        )
         for warning in paper.review_warnings
     ]
 

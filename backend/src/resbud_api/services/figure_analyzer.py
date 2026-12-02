@@ -261,7 +261,9 @@ def inspect_figure_pixels(figure: StructuredFigure) -> dict[str, Any]:
     }
     raw_bytes = decode_image_source(figure.data_uri or "") if figure.data_uri else None
     if raw_bytes:
-        info["asset_id"] = info["asset_id"] or f"ASSET-{hashlib.sha256(raw_bytes).hexdigest()[:10].upper()}"
+        info["asset_id"] = (
+            info["asset_id"] or f"ASSET-{hashlib.sha256(raw_bytes).hexdigest()[:10].upper()}"
+        )
         try:
             with PILImage.open(io.BytesIO(raw_bytes)) as img:
                 w, h = img.size
@@ -355,7 +357,9 @@ def analyze_figures(
 
         # Broad architecture diagrams, wide aspect (>1.75), or multi-panel charts default to full_width
         column_span = fig.column_span
-        combined_meta = f"{fig.filename} {fig.title or ''} {fig.caption} {fig.description or ''}".lower()
+        combined_meta = (
+            f"{fig.filename} {fig.title or ''} {fig.caption} {fig.description or ''}".lower()
+        )
         aspect = float(pixel_info["aspect_ratio"])
         is_multipanel = any(
             tok in combined_meta for tok in ("multi-panel", "multipanel", "(a)", "(b)", "subfig")
@@ -367,7 +371,9 @@ def analyze_figures(
         ):
             column_span = "full_width"
 
-        priority = "high" if cat in ("architecture_diagram", "experimental_result", "graph") else "medium"
+        priority = (
+            "high" if cat in ("architecture_diagram", "experimental_result", "graph") else "medium"
+        )
         confidence = 0.55 if is_ambiguous else (0.9 if fig.related_section else 0.82)
 
         updated.append(

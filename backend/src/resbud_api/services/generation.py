@@ -109,9 +109,7 @@ async def generate_paper(
             "figures": getattr(request.preferences, "figures", None),
             "include_index_terms": getattr(request.preferences, "include_index_terms", None),
             "preprint_overlay": getattr(request.preferences, "preprint_overlay", None),
-            "publication_statements": getattr(
-                request.preferences, "publication_statements", None
-            ),
+            "publication_statements": getattr(request.preferences, "publication_statements", None),
         }
     )
     if paper.figures:
@@ -124,9 +122,7 @@ async def generate_paper(
     words_per_section = {section.id: count_words(section.content) for section in paper.sections}
     generated_words = sum(words_per_section.values()) + count_words(paper.abstract)
     requested_words = request.preferences.target_word_count
-    missing_sections = [
-        section.id for section in paper.sections if section.state == "needs_input"
-    ]
+    missing_sections = [section.id for section in paper.sections if section.state == "needs_input"]
 
     if validation_report.blocking:
         completion_status: CompletionStatus = "partially_complete"

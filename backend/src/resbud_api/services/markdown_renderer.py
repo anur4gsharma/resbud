@@ -1011,8 +1011,12 @@ def render_blocks_to_docx(
                         f"{section_index}.{sub_index} {block.title}" if numbered else block.title
                     )
                 h_para = document.add_heading(title_text, level=2)
-                h_para.paragraph_format.space_before = Pt(10 if is_ieeetran else (8 if two_column else 10))
-                h_para.paragraph_format.space_after = Pt(4 if is_ieeetran else (2 if two_column else 3))
+                h_para.paragraph_format.space_before = Pt(
+                    10 if is_ieeetran else (8 if two_column else 10)
+                )
+                h_para.paragraph_format.space_after = Pt(
+                    4 if is_ieeetran else (2 if two_column else 3)
+                )
                 h_para.paragraph_format.first_line_indent = Pt(0)
                 h_para.paragraph_format.keep_with_next = True
                 _ensure_runs_font(
@@ -1183,7 +1187,9 @@ def render_blocks_to_docx(
             p = document.add_paragraph()
             p.paragraph_format.left_indent = Inches(0.25 if two_column else 0.4)
             p.paragraph_format.right_indent = Inches(0.25 if two_column else 0.4)
-            p.paragraph_format.line_spacing = Pt(12.0) if is_ieeetran else (1.12 if two_column else 1.15)
+            p.paragraph_format.line_spacing = (
+                Pt(12.0) if is_ieeetran else (1.12 if two_column else 1.15)
+            )
             p.paragraph_format.space_before = Pt(3 if two_column else 4)
             p.paragraph_format.space_after = Pt(4 if two_column else 6)
             _render_spans_to_docx_paragraph(
@@ -1286,7 +1292,9 @@ def render_blocks_to_docx(
                 _switch_docx_columns(document, num_cols=2, space_twips=240)
 
         elif isinstance(block, ChartBlock):
-            is_full_chart = "panels" in block.spec.lower() or "full_width: true" in block.spec.lower()
+            is_full_chart = (
+                "panels" in block.spec.lower() or "full_width: true" in block.spec.lower()
+            )
             chart_bytes = render_academic_chart_from_spec(block.spec, full_width=is_full_chart)
             if chart_bytes:
                 caption = "Figure: Quantitative Benchmark Results"
@@ -1403,8 +1411,12 @@ def _render_numbered_equation_to_docx(
 
     tcPr_math = cell_math._tc.get_or_add_tcPr()
     tcPr_num = cell_num._tc.get_or_add_tcPr()
-    tcPr_math.append(parse_xml(f'<w:tcW {nsdecls("w")} w:w="{int(col_math_in * 1440)}" w:type="dxa"/>'))
-    tcPr_num.append(parse_xml(f'<w:tcW {nsdecls("w")} w:w="{int(col_num_in * 1440)}" w:type="dxa"/>'))
+    tcPr_math.append(
+        parse_xml(f'<w:tcW {nsdecls("w")} w:w="{int(col_math_in * 1440)}" w:type="dxa"/>')
+    )
+    tcPr_num.append(
+        parse_xml(f'<w:tcW {nsdecls("w")} w:w="{int(col_num_in * 1440)}" w:type="dxa"/>')
+    )
     tcPr_math.append(parse_xml(f'<w:vAlign {nsdecls("w")} w:val="center"/>'))
     tcPr_num.append(parse_xml(f'<w:vAlign {nsdecls("w")} w:val="center"/>'))
 
@@ -1422,9 +1434,7 @@ def _render_numbered_equation_to_docx(
     )
     if env_m and r"\\" in env_m.group(2):
         eq_lines = [
-            re.sub(r"&", " ", ln).strip()
-            for ln in env_m.group(2).split(r"\\")
-            if ln.strip()
+            re.sub(r"&", " ", ln).strip() for ln in env_m.group(2).split(r"\\") if ln.strip()
         ]
         for l_idx, eq_line in enumerate(eq_lines):
             target_p = p_math if l_idx == 0 else cell_math.add_paragraph()
@@ -1642,7 +1652,9 @@ def _render_table_to_docx(
         eff_font_pt = (
             font_size_pt
             if booktabs
-            else (min(font_size_pt, 7.5) if (max_width_in < 4.0 and num_cols >= 5) else font_size_pt)
+            else (
+                min(font_size_pt, 7.5) if (max_width_in < 4.0 and num_cols >= 5) else font_size_pt
+            )
         )
 
         # Detect right-aligned numeric columns for booktabs tables
@@ -1652,7 +1664,8 @@ def _render_table_to_docx(
             col_is_numeric.append(
                 bool(data_vals)
                 and c_idx > 0
-                and sum(1 for v in data_vals if _is_numeric_table_cell(v)) >= max(1, len(data_vals) // 2 + 1)
+                and sum(1 for v in data_vals if _is_numeric_table_cell(v))
+                >= max(1, len(data_vals) // 2 + 1)
             )
 
         for r_idx, row in enumerate(all_rows):
@@ -1687,9 +1700,7 @@ def _render_table_to_docx(
                         p.paragraph_format.space_after = Pt(2.0 if r_idx == 0 else 0.5)
                         p.paragraph_format.line_spacing = Pt(10.0)
                         spans = parse_inline_spans(cell_text.strip())
-                        _render_spans_to_docx_paragraph(
-                            p, spans, font_name, size_pt=eff_font_pt
-                        )
+                        _render_spans_to_docx_paragraph(p, spans, font_name, size_pt=eff_font_pt)
                     else:
                         p.paragraph_format.space_before = Pt(2)
                         p.paragraph_format.space_after = Pt(2)
@@ -2420,7 +2431,9 @@ def render_blocks_to_pdf(
                 )
 
         elif isinstance(block, ChartBlock):
-            is_full_chart = "panels" in block.spec.lower() or "full_width: true" in block.spec.lower()
+            is_full_chart = (
+                "panels" in block.spec.lower() or "full_width: true" in block.spec.lower()
+            )
             chart_bytes = render_academic_chart_from_spec(block.spec, full_width=is_full_chart)
             if chart_bytes:
                 caption = "Figure: Quantitative Results"
@@ -2436,7 +2449,9 @@ def render_blocks_to_pdf(
                         f_num = 1
                     caption = format_ieeetran_figure_caption(f_num, caption)
                 if is_ieeetran and is_full_chart and full_width_figure_handler is not None:
-                    b64_uri = "data:image/png;base64," + base64.b64encode(chart_bytes).decode("ascii")
+                    b64_uri = "data:image/png;base64," + base64.b64encode(chart_bytes).decode(
+                        "ascii"
+                    )
                     full_width_figure_handler(b64_uri, caption)
                 else:
                     effective_w = 460.0 if (is_full_chart and not two_column) else max_width
@@ -2478,17 +2493,17 @@ def _render_table_to_pdf(
                     and sum(1 for v in data_vals if _is_numeric_table_cell(v))
                     >= max(1, len(data_vals) // 2 + 1)
                 )
-            left_style = ParagraphStyle(
-                "BooktabsLeft", parent=base_cell_style, alignment=0
-            )
-            right_style = ParagraphStyle(
-                "BooktabsRight", parent=base_cell_style, alignment=2
-            )
+            left_style = ParagraphStyle("BooktabsLeft", parent=base_cell_style, alignment=0)
+            right_style = ParagraphStyle("BooktabsRight", parent=base_cell_style, alignment=2)
             data = []
             for row in all_rows:
                 row_cells = []
                 for c_idx, cell in enumerate(row):
-                    c_style = right_style if (c_idx < len(col_is_numeric) and col_is_numeric[c_idx]) else left_style
+                    c_style = (
+                        right_style
+                        if (c_idx < len(col_is_numeric) and col_is_numeric[c_idx])
+                        else left_style
+                    )
                     cell_html = spans_to_reportlab_html(
                         parse_inline_spans(cell.strip()), math_fontset=math_fontset
                     )

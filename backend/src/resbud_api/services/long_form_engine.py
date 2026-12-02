@@ -78,9 +78,7 @@ def _create_fallback_section(section_plan: PlannedSection, _error_message: str) 
     """
     subsection_scope = "; ".join(sub.title for sub in section_plan.subsections if sub.title)
     scope_sentence = (
-        f" The analysis is organized around {subsection_scope}."
-        if subsection_scope
-        else ""
+        f" The analysis is organized around {subsection_scope}." if subsection_scope else ""
     )
     purpose = section_plan.purpose.strip().rstrip(".")
     if len(purpose) >= 2 and purpose[0].isupper() and purpose[1].islower():

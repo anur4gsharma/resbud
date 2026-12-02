@@ -139,9 +139,13 @@ def _synthesize_abstract(brief: ResearchBrief, target_words: int) -> str:
         "a controlled comparative evaluation and reproducible benchmark architecture",
     ).rstrip(". ")
     contribution = _lowercase_clause_start(raw_contribution)
-    method = _lowercase_clause_start((brief.project.methodology or "a rigorous empirical comparison").strip().rstrip(". "))
+    method = _lowercase_clause_start(
+        (brief.project.methodology or "a rigorous empirical comparison").strip().rstrip(". ")
+    )
     limitations = _lowercase_clause_start(
-        (brief.project.limitations or "specific boundary constraints and domain assumptions").strip().rstrip(". ")
+        (brief.project.limitations or "specific boundary constraints and domain assumptions")
+        .strip()
+        .rstrip(". ")
     )
 
     has_results = brief.project.results_status == "provided" and bool(

@@ -135,8 +135,10 @@ def export_paper_docx(
 def _add_page_number_to_footer(footer: Any, paragraph: Any = None) -> None:
     """Add a clean, centered dynamic Word PAGE field code to the section footer."""
     try:
-        p = paragraph if paragraph is not None else (
-            footer.paragraphs[0] if footer.paragraphs else footer.add_paragraph()
+        p = (
+            paragraph
+            if paragraph is not None
+            else (footer.paragraphs[0] if footer.paragraphs else footer.add_paragraph())
         )
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         run = p.add_run()
@@ -1034,7 +1036,9 @@ def _create_ieeetran_research_document(
     if sec1.different_first_page_header_footer:
         fp_footer = sec1.first_page_footer
         if author_block.footnotes:
-            first_fp = fp_footer.paragraphs[0] if fp_footer.paragraphs else fp_footer.add_paragraph()
+            first_fp = (
+                fp_footer.paragraphs[0] if fp_footer.paragraphs else fp_footer.add_paragraph()
+            )
             for fn_idx, fn_note in enumerate(author_block.footnotes):
                 fn_p = first_fp if fn_idx == 0 else fp_footer.add_paragraph()
                 fn_p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
@@ -1103,9 +1107,7 @@ def _create_ieeetran_research_document(
                 _apply_font_to_run(r_sup, academic_font)
 
             rest_sep = (
-                item.trailing_separator[1:]
-                if has_comma_before_marker
-                else item.trailing_separator
+                item.trailing_separator[1:] if has_comma_before_marker else item.trailing_separator
             )
             if rest_sep:
                 r_sep = auth_p.add_run(rest_sep)
@@ -1250,9 +1252,7 @@ def _create_ieeetran_research_document(
         and sec.heading.strip().lower() not in ("references", "bibliography", "6. references")
         and not is_appendix_section(sec.id, sec.heading)
     ]
-    appendix_sections = [
-        sec for sec in paper.sections if is_appendix_section(sec.id, sec.heading)
-    ]
+    appendix_sections = [sec for sec in paper.sections if is_appendix_section(sec.id, sec.heading)]
 
     figure_lookup: dict[str, Any] = {}
     if paper.figures:

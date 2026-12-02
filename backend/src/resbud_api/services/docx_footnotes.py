@@ -39,24 +39,30 @@ def to_small_caps_source(text: str) -> str:
         elif "-" in tok:
             parts = tok.split("-")
             out.append("-".join(p.capitalize() if len(p) > 1 else p.upper() for p in parts))
-        elif len(tok) <= 3 and tok.isupper() and tok.isalpha() and tok.lower() not in (
-            "and",
-            "the",
-            "for",
-            "are",
-            "but",
-            "not",
-            "you",
-            "all",
-            "can",
-            "has",
-            "was",
-            "one",
-            "our",
-            "out",
-            "use",
-            "why",
-            "how",
+        elif (
+            len(tok) <= 3
+            and tok.isupper()
+            and tok.isalpha()
+            and tok.lower()
+            not in (
+                "and",
+                "the",
+                "for",
+                "are",
+                "but",
+                "not",
+                "you",
+                "all",
+                "can",
+                "has",
+                "was",
+                "one",
+                "our",
+                "out",
+                "use",
+                "why",
+                "how",
+            )
         ):
             out.append(tok)
         else:
@@ -114,7 +120,7 @@ class DocxFootnoteManager:
 
         # Empty separator & continuationSeparator suppress the horizontal rule (IEEEtran style)
         parts = [
-            f'<w:footnotes {nsdecls("w")}>',
+            f"<w:footnotes {nsdecls('w')}>",
             '<w:footnote w:type="separator" w:id="-1">'
             '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="60" w:lineRule="auto"/></w:pPr>'
             "<w:r/></w:p></w:footnote>",
@@ -136,7 +142,7 @@ class DocxFootnoteManager:
                 marker_xml = (
                     f"<w:r><w:rPr>{r_fonts_xml}"
                     '<w:vertAlign w:val="superscript"/><w:sz w:val="12"/><w:szCs w:val="12"/>'
-                    f'</w:rPr><w:footnoteRef/></w:r>'
+                    f"</w:rPr><w:footnoteRef/></w:r>"
                 )
             parts.append(
                 f'<w:footnote w:id="{fn_id}">'
@@ -203,17 +209,17 @@ def add_arxiv_preprint_stamp_to_docx(section: Any, overlay: Any) -> None:
         escaped = html.escape(stamp_text)
         # VML vertical rotated text box anchored at left margin of page 1
         pict_xml = (
-            f'<w:pict {nsdecls("w", "v", "o")}>'
+            f"<w:pict {nsdecls('w', 'v', 'o')}>"
             '<v:shape id="ArxivPreprintStamp" type="#_x0000_t202" '
             'style="position:absolute;margin-left:14pt;margin-top:200pt;'
-            'width:30pt;height:400pt;z-index:251658240;mso-position-horizontal-relative:page;'
+            "width:30pt;height:400pt;z-index:251658240;mso-position-horizontal-relative:page;"
             'mso-position-vertical-relative:page;mso-wrap-style:none" '
             'filled="f" stroked="f">'
             '<v:textbox style="mso-layout-flow-alt:bottom-to-top;mso-fit-shape-to-text:t" inset="0,0,0,0">'
-            '<w:txbxContent><w:p><w:r><w:rPr>'
+            "<w:txbxContent><w:p><w:r><w:rPr>"
             '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>'
             '<w:color w:val="808080"/><w:sz w:val="40"/><w:szCs w:val="40"/>'
-            f'</w:rPr><w:t>{escaped}</w:t></w:r></w:p></w:txbxContent>'
+            f"</w:rPr><w:t>{escaped}</w:t></w:r></w:p></w:txbxContent>"
             "</v:textbox>"
             "</v:shape>"
             "</w:pict>"

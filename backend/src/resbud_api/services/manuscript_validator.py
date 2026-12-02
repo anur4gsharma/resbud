@@ -56,7 +56,9 @@ RAW_JSON_RE = re.compile(
     r'^\s*\{[\s\S]*"(?:schema_version|sections|review_warnings|content)"\s*:',
     re.MULTILINE,
 )
-HTML_RESIDUE_RE = re.compile(r"</?(?:br|p|div|span|html|body|table|tr|td|b|i|em|strong)\b[^>]*>", re.I)
+HTML_RESIDUE_RE = re.compile(
+    r"</?(?:br|p|div|span|html|body|table|tr|td|b|i|em|strong)\b[^>]*>", re.I
+)
 CONTROL_CHAR_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 LONG_TOKEN_RE = re.compile(r"\S{160,}")
 LITERAL_NEWLINE_RE = re.compile(r"\\n")
@@ -186,7 +188,9 @@ def _review_warning_code(code: str) -> WarningCode:
         return "REFERENCE_INCOMPLETE"
     if code.startswith(("PROVENANCE_", "UNDISCLOSED_")):
         return "CLAIM_NEEDS_REVIEW"
-    if code.startswith(("MISSING_METHOD", "MISSING_DATASET", "MISSING_RESULTS", "MISSING_LIMITATIONS")):
+    if code.startswith(
+        ("MISSING_METHOD", "MISSING_DATASET", "MISSING_RESULTS", "MISSING_LIMITATIONS")
+    ):
         return code  # type: ignore[return-value]
     return "GENERAL_REVIEW"
 
@@ -263,7 +267,7 @@ def _scan_field(
             if "instruction" in match.label or match.label == "prompt_residue"
             else "UNRESOLVED_PLACEHOLDER",
             "blocking",
-            f"{label} contains {match.label.replace('_', ' ')}: \"{match.snippet}\"",
+            f'{label} contains {match.label.replace("_", " ")}: "{match.snippet}"',
             location=location,
             remediation="Remove the internal note or placeholder and express the limitation as academic prose.",
         )
@@ -318,7 +322,11 @@ def _validate_structure(report: ManuscriptValidationReport, paper: PaperDraft) -
         elif heading_key:
             seen_headings[heading_key] = section.heading
 
-        if _is_body_section(section) and not section.content.strip() and section.state != "not_applicable":
+        if (
+            _is_body_section(section)
+            and not section.content.strip()
+            and section.state != "not_applicable"
+        ):
             report.add(
                 "STRUCTURE_EMPTY_SECTION",
                 "blocking",
@@ -422,7 +430,9 @@ def _validate_figures(report: ManuscriptValidationReport, paper: PaperDraft) -> 
                 location=section_id,
             )
 
-    duplicates = sorted({figure_id for figure_id in resolved_ids if resolved_ids.count(figure_id) > 1})
+    duplicates = sorted(
+        {figure_id for figure_id in resolved_ids if resolved_ids.count(figure_id) > 1}
+    )
     for figure_id in duplicates:
         report.add(
             "DUPLICATE_FIGURE",
@@ -739,7 +749,9 @@ def _validate_citations(report: ManuscriptValidationReport, paper: PaperDraft) -
 
     # Leftover symbolic citation tokens mean the reference engine did not resolve them.
     for section in body_sections:
-        for match in re.finditer(r"\[(?:ref[-_][A-Za-z0-9_-]+|[A-Za-z]+_?\d{4})\]", section.content):
+        for match in re.finditer(
+            r"\[(?:ref[-_][A-Za-z0-9_-]+|[A-Za-z]+_?\d{4})\]", section.content
+        ):
             report.add(
                 "UNRESOLVED_CITATION_TOKEN",
                 "blocking",
@@ -747,7 +759,9 @@ def _validate_citations(report: ManuscriptValidationReport, paper: PaperDraft) -
                 location=section.id,
             )
 
-    numbers = [reference.citation_number for reference in printed if reference.citation_number is not None]
+    numbers = [
+        reference.citation_number for reference in printed if reference.citation_number is not None
+    ]
     if numbers:
         if len(set(numbers)) != len(numbers):
             report.add(
@@ -984,7 +998,7 @@ def validate_text_safety(text: str, label: str = "text") -> list[ValidationFindi
         ValidationFinding(
             code="INTERNAL_INSTRUCTION_LEAKAGE",
             severity="blocking",
-            message=f"{label} contains internal instruction text: \"{match.snippet}\"",
+            message=f'{label} contains internal instruction text: "{match.snippet}"',
         )
         for match in scan_text_for_leakage(text)
     ]

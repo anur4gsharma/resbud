@@ -392,7 +392,9 @@ async def execute_section_generation(
     content, _ = sanitize_manuscript_text(raw_content)
     content = content.strip()
     if not content:
-        raise ValueError(f"Provider returned empty or instruction-only content for section {section.id}")
+        raise ValueError(
+            f"Provider returned empty or instruction-only content for section {section.id}"
+        )
 
     raw_state = str(
         data.get("state") or ("needs_input" if section.requires_input_notice else "draft")

@@ -112,9 +112,7 @@ def is_appendix_section(section_id: str, heading: str) -> bool:
     """Return True when a section represents an appendix rather than a primary body section."""
     sid = section_id.strip().lower()
     hd = heading.strip().lower()
-    return sid == "appendix" or sid.startswith("appendix_") or bool(
-        re.match(r"^appendix\b", hd)
-    )
+    return sid == "appendix" or sid.startswith("appendix_") or bool(re.match(r"^appendix\b", hd))
 
 
 def format_ieeetran_heading_1(num: int, heading_text: str) -> str:
@@ -259,10 +257,14 @@ def build_ieeetran_author_block(
         fallback_affs: list[FormattedAffiliationItem] = []
         if affiliation_str and affiliation_str.strip():
             fallback_affs.append(FormattedAffiliationItem(marker="", text=affiliation_str.strip()))
-        return IEEEtranAuthorBlock(authors=fallback_authors, affiliations=fallback_affs, footnotes=[])
+        return IEEEtranAuthorBlock(
+            authors=fallback_authors, affiliations=fallback_affs, footnotes=[]
+        )
 
     sorted_authors = sorted(authors, key=lambda a: getattr(a, "order", 1))
-    aff_by_id = {getattr(aff, "id", ""): aff for aff in (affiliations or []) if getattr(aff, "id", "")}
+    aff_by_id = {
+        getattr(aff, "id", ""): aff for aff in (affiliations or []) if getattr(aff, "id", "")
+    }
 
     # Assign markers in order of first affiliation appearance across sorted authors
     marker_by_aff_id: dict[str, str] = {}

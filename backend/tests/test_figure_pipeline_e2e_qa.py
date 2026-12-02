@@ -128,7 +128,9 @@ def test_fixture_2_two_unrelated_images_different_sections() -> None:
         ),
     ]
     analyzed = analyze_figures(figs, available_sections=["methodology", "results"])
-    planned = plan_figure_placements(analyzed, ["methodology", "results"], "ieeetran_research_article")
+    planned = plan_figure_placements(
+        analyzed, ["methodology", "results"], "ieeetran_research_article"
+    )
     assert planned[0].related_section == "methodology"
     assert planned[1].related_section == "results"
     assert planned[0].figure_order == 1 and planned[1].figure_order == 2
@@ -146,9 +148,16 @@ def test_fixture_3_four_images_distributed_across_sections() -> None:
         for i in range(1, 5)
     ]
     analyzed = analyze_figures(figs, available_sections=["methodology", "results"])
-    planned = plan_figure_placements(analyzed, ["methodology", "results"], "ieeetran_research_article")
+    planned = plan_figure_placements(
+        analyzed, ["methodology", "results"], "ieeetran_research_article"
+    )
     assert [f.figure_order for f in planned] == [1, 2, 3, 4]
-    assert [f.related_section for f in planned] == ["methodology", "methodology", "results", "results"]
+    assert [f.related_section for f in planned] == [
+        "methodology",
+        "methodology",
+        "results",
+        "results",
+    ]
 
 
 def test_fixture_4_eight_images_sequential_and_reordered() -> None:
@@ -202,7 +211,9 @@ def test_fixture_4_eight_images_sequential_and_reordered() -> None:
     )
     distributed = distribute_and_reindex_figures(draft)
     assert [f.figure_order for f in (distributed.figures or [])] == list(range(1, 9))
-    assert all(f.caption.startswith(f"Fig. {idx}: ") for idx, f in enumerate(distributed.figures or [], 1))
+    assert all(
+        f.caption.startswith(f"Fig. {idx}: ") for idx, f in enumerate(distributed.figures or [], 1)
+    )
 
     # Reorder: swap Fig. 1 and Fig. 2 in the markdown and verify prose updates cleanly
     swapped_sec = distributed.sections[0].content.replace(
@@ -211,7 +222,12 @@ def test_fixture_4_eight_images_sequential_and_reordered() -> None:
     )
     reordered = distribute_and_reindex_figures(
         distributed.model_copy(
-            update={"sections": [distributed.sections[0].model_copy(update={"content": swapped_sec}), distributed.sections[1]]}
+            update={
+                "sections": [
+                    distributed.sections[0].model_copy(update={"content": swapped_sec}),
+                    distributed.sections[1],
+                ]
+            }
         )
     )
     by_id = {f.id: f for f in (reordered.figures or [])}

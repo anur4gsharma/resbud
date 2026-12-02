@@ -104,9 +104,12 @@ async def test_long_form_generation_handles_extreme_boundaries() -> None:
             limitations_status="provided",
             limitations="L " * 3000,
         ),
-        source_draft="Detailed empirical notes on distributed persistence and schema invariants." * 20,
+        source_draft="Detailed empirical notes on distributed persistence and schema invariants."
+        * 20,
         references=(
-            ReferenceInput(id="ref_1", text='A. Researcher, "Reliable Synthesis", IEEE Trans, 2025.'),
+            ReferenceInput(
+                id="ref_1", text='A. Researcher, "Reliable Synthesis", IEEE Trans, 2025.'
+            ),
         ),
         preferences=PaperPreferences(
             target_word_count=1500,
@@ -183,7 +186,9 @@ async def test_long_form_total_provider_failure_raises_classified_error(
     assert exc_info.value.public_error.status == expected_status
 
 
-def test_safe_middleware_logs_sanitized_metadata_without_research_leak(caplog: pytest.LogCaptureFixture) -> None:
+def test_safe_middleware_logs_sanitized_metadata_without_research_leak(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """Unhandled exceptions log request_id, exc_type, and structural locs without exposing secrets or research content."""
     settings = Settings(environment="test", jwt_secret=_TEST_JWT_SECRET, _env_file=None)
     secret_research = "CONFIDENTIAL_RESEARCH_PAYLOAD_XYZ"
@@ -240,9 +245,7 @@ def test_docx_and_pdf_exports_preserve_omml_formats_and_notes(
                 "state": "draft",
             }
         ],
-        "references": [
-            {"id": "ref_1", "text": 'A. Smith, "Academic Formats", IEEE, 2025.'}
-        ],
+        "references": [{"id": "ref_1", "text": 'A. Smith, "Academic Formats", IEEE, 2025.'}],
         "review_warnings": [
             {
                 "code": "MISSING_RESULTS",

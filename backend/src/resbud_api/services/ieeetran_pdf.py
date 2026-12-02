@@ -429,7 +429,9 @@ class _IEEEtranDocTemplate(BaseDocTemplate):
             f._resbud_orig_h = f._height
 
         col_idx = _col_index_for_frame(getattr(f, "id", None))
-        reserve = self._reserved_heights.get((self.page, col_idx), 0.0) if col_idx is not None else 0.0
+        reserve = (
+            self._reserved_heights.get((self.page, col_idx), 0.0) if col_idx is not None else 0.0
+        )
         if reserve > 0.0 and f._resbud_orig_h - reserve > 40.0:
             f._y1 = f._resbud_orig_y1 + reserve
             f._height = f._resbud_orig_h - reserve
@@ -891,14 +893,15 @@ def export_ieeetran_pdf(
             bottomMargin=_MARGIN_BOTTOM,
         )
         doc_p1.addPageTemplates(tpls_p1)
-        doc_p1.build(story_p1, canvasmaker=lambda *a, **kw: _IEEEtranCanvas(*a, font_name=font_name, **kw))
+        doc_p1.build(
+            story_p1, canvasmaker=lambda *a, **kw: _IEEEtranCanvas(*a, font_name=font_name, **kw)
+        )
 
         # Assemble footnotes per (page, col_idx)
         footnotes_by_slot: dict[tuple[int, int], list[Paragraph]] = {}
         if author_block.footnotes:
             footnotes_by_slot[(1, 0)] = [
-                Paragraph(html.escape(note), styles["Footnote"])
-                for note in author_block.footnotes
+                Paragraph(html.escape(note), styles["Footnote"]) for note in author_block.footnotes
             ]
 
         seen_fn_ids: set[str] = set()

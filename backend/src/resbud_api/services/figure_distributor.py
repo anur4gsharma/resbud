@@ -41,6 +41,7 @@ def distribute_and_reindex_figures(paper: PaperDraft) -> PaperDraft:
     # into markdown figure tags before placement & sequential numbering.
     resolved_anchor_sections: list[PaperSection] = []
     for sec in paper.sections:
+
         def _resolve_anchor(m: re.Match[str]) -> str:
             anchor_id = (m.group(1) or m.group(2) or "").strip()
             fig = figures_by_id.get(anchor_id)
@@ -134,9 +135,7 @@ def distribute_and_reindex_figures(paper: PaperDraft) -> PaperDraft:
                     # figure id is rewritten to "Fig. N" in the cross-reference pass below.
                     clean_cap = clean_ieee_caption_text(fig.caption)
                     if not re.search(r"\b(?:Fig\.?|Figure)\b", para, flags=re.IGNORECASE):
-                        intro_clause = (
-                            f" The component described here is illustrated in {fig.id}."
-                        )
+                        intro_clause = f" The component described here is illustrated in {fig.id}."
                         new_paragraphs[-1] = new_paragraphs[-1] + intro_clause
 
                     # Figure marker uses metadata caption; the registry is the single source of truth.
@@ -179,9 +178,7 @@ def distribute_and_reindex_figures(paper: PaperDraft) -> PaperDraft:
         current_section_id = sec.id
 
         # 4a. Replace figure markdown tags with IEEE format: ![Fig. {N}. {Caption}](id) or ![Fig. {N}: {Caption}](id)
-        def _replace_figure_tag(
-            match: re.Match[str], section_id: str = current_section_id
-        ) -> str:
+        def _replace_figure_tag(match: re.Match[str], section_id: str = current_section_id) -> str:
             _caption, src = match.group(1), match.group(2).strip()
             fig = figures_by_id.get(src) or figures_by_filename.get(src)
             if fig and fig.id in reindexed_id_to_num:
@@ -213,13 +210,19 @@ def distribute_and_reindex_figures(paper: PaperDraft) -> PaperDraft:
             for fid in reindexed_id_to_num
             if fid in figures_by_id and figures_by_id[fid].figure_order
         ]
-        distinct_prior_orders = len(prior_orders) == len(reindexed_id_to_num) and len(set(prior_orders)) == len(prior_orders)
+        distinct_prior_orders = len(prior_orders) == len(reindexed_id_to_num) and len(
+            set(prior_orders)
+        ) == len(prior_orders)
         old_to_new_num: dict[int, int] = {}
         parts = FIGURE_TAG_PATTERN.split(content)
         for fig_id, num in reindexed_id_to_num.items():
             matched_fig = figures_by_id.get(fig_id)
             if matched_fig:
-                if distinct_prior_orders and matched_fig.figure_order and matched_fig.figure_order != num:
+                if (
+                    distinct_prior_orders
+                    and matched_fig.figure_order
+                    and matched_fig.figure_order != num
+                ):
                     old_to_new_num[matched_fig.figure_order] = num
                 for idx in range(0, len(parts), 3):
                     parts[idx] = re.sub(rf"\b{re.escape(fig_id)}\b", f"Fig. {num}", parts[idx])
@@ -232,6 +235,7 @@ def distribute_and_reindex_figures(paper: PaperDraft) -> PaperDraft:
 
         # Update stale in-text "Fig. K" / "Figure K" numbers when figures were reordered
         if old_to_new_num:
+
             def _remap_inline_fig_num(
                 m: re.Match[str], mapping: dict[int, int] = old_to_new_num
             ) -> str:

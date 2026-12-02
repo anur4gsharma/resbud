@@ -395,7 +395,9 @@ def test_docx_export_honors_explicit_layout_override_on_ieee_conference() -> Non
     assert any(c.attrib.get(f"{{{ns['w']}}}num") == "2" for c in cols_two)
 
 
-def test_docx_fixed_layout_tables_post_equation_period_inline_headings_and_tab_math_repair() -> None:
+def test_docx_fixed_layout_tables_post_equation_period_inline_headings_and_tab_math_repair() -> (
+    None
+):
     """DEF-005/DEF-006/DEF-012: Verify fixed-width tables, prose cleanup, heading split, and tab math."""
     import xml.etree.ElementTree as ET
     import zipfile
@@ -432,9 +434,7 @@ def test_docx_fixed_layout_tables_post_equation_period_inline_headings_and_tab_m
     assert "$" not in full_text
     assert len(root.findall(".//m:oMath", ns)) >= 2
     layouts = root.findall(".//w:tblLayout", ns)
-    assert layouts and all(
-        el.attrib.get(f"{{{ns['w']}}}type") == "fixed" for el in layouts
-    )
+    assert layouts and all(el.attrib.get(f"{{{ns['w']}}}type") == "fixed" for el in layouts)
 
 
 def test_docx_titles_and_headings_are_times_new_roman() -> None:
@@ -477,12 +477,21 @@ def test_docx_titles_and_headings_are_times_new_roman() -> None:
                         assert rFonts.attrib.get(f"{{{ns['w']}}}ascii") == "Times New Roman"
 
         # 2. Check title paragraph runs
-        title_p = [p for p in doc.paragraphs if p.style.name.startswith("Title") or p.text == paper["title"]][0]
+        title_p = [
+            p
+            for p in doc.paragraphs
+            if p.style.name.startswith("Title") or p.text == paper["title"]
+        ][0]
         for run in title_p.runs:
             assert run.font.name == "Times New Roman"
-            rFonts = run._r.find(r"{http://schemas.openxmlformats.org/wordprocessingml/2006/main}rPr/{http://schemas.openxmlformats.org/wordprocessingml/2006/main}rFonts")
+            rFonts = run._r.find(
+                r"{http://schemas.openxmlformats.org/wordprocessingml/2006/main}rPr/{http://schemas.openxmlformats.org/wordprocessingml/2006/main}rFonts"
+            )
             assert rFonts is not None
-            assert rFonts.get(r"{http://schemas.openxmlformats.org/wordprocessingml/2006/main}ascii") == "Times New Roman"
+            assert (
+                rFonts.get(r"{http://schemas.openxmlformats.org/wordprocessingml/2006/main}ascii")
+                == "Times New Roman"
+            )
 
         # 3. Check heading paragraph runs (H1, H2, H3)
         headings = [p for p in doc.paragraphs if p.style.name.startswith("Heading")]
@@ -490,7 +499,13 @@ def test_docx_titles_and_headings_are_times_new_roman() -> None:
         for h in headings:
             for run in h.runs:
                 assert run.font.name == "Times New Roman"
-                rFonts = run._r.find(r"{http://schemas.openxmlformats.org/wordprocessingml/2006/main}rPr/{http://schemas.openxmlformats.org/wordprocessingml/2006/main}rFonts")
+                rFonts = run._r.find(
+                    r"{http://schemas.openxmlformats.org/wordprocessingml/2006/main}rPr/{http://schemas.openxmlformats.org/wordprocessingml/2006/main}rFonts"
+                )
                 assert rFonts is not None
-                assert rFonts.get(r"{http://schemas.openxmlformats.org/wordprocessingml/2006/main}ascii") == "Times New Roman"
-
+                assert (
+                    rFonts.get(
+                        r"{http://schemas.openxmlformats.org/wordprocessingml/2006/main}ascii"
+                    )
+                    == "Times New Roman"
+                )

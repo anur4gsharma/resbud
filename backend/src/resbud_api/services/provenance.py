@@ -145,9 +145,7 @@ def _classify_text(
     text: str | None,
     *,
     provided_statuses: frozenset[str] = frozenset({"provided"}),
-    unavailable_statuses: frozenset[str] = frozenset(
-        {"not_available", "unknown", "not_collected"}
-    ),
+    unavailable_statuses: frozenset[str] = frozenset({"not_available", "unknown", "not_collected"}),
 ) -> tuple[ProvenanceCategory, str]:
     lowered = (text or "").lower()
 
@@ -170,7 +168,10 @@ def _classify_text(
         return "unverified", "the evidence status is unavailable or unknown"
     if status in provided_statuses:
         if text and text.strip():
-            return "measured", "the supplied material reports measured or directly supplied evidence"
+            return (
+                "measured",
+                "the supplied material reports measured or directly supplied evidence",
+            )
         return "unverified", "the evidence status is provided but the evidence text is empty"
     return "unverified", "the evidence status is not sufficient to establish measurement"
 
@@ -203,22 +204,24 @@ def assess_provenance(brief: ResearchBrief | None) -> ProvenanceAssessment:
     source = brief.source_draft.lower()
     if results == "measured" and any(
         marker in source
-        for marker in ("synthetic data", "simulated data", "simulated evaluation", "synthetic corpus")
+        for marker in (
+            "synthetic data",
+            "simulated data",
+            "simulated evaluation",
+            "synthetic corpus",
+        )
     ):
         results = "simulated"
         results_reason = "the source notes disclose a synthetic or simulated evaluation corpus"
     if dataset == "measured" and any(
-        marker in source for marker in ("synthetic dataset", "simulated dataset", "synthetic corpus")
+        marker in source
+        for marker in ("synthetic dataset", "simulated dataset", "synthetic corpus")
     ):
         dataset = "simulated"
         dataset_reason = "the source notes disclose a synthetic dataset"
 
     rationale = "; ".join(
-        dict.fromkeys(
-            part
-            for part in (results_reason, methodology_reason, dataset_reason)
-            if part
-        )
+        dict.fromkeys(part for part in (results_reason, methodology_reason, dataset_reason) if part)
     )
     return ProvenanceAssessment(
         results=results,

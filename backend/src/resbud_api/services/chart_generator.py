@@ -42,7 +42,9 @@ def _apply_scientific_axis_style(ax: Any, show_grid_x: bool = False) -> None:
     if show_grid_x:
         ax.xaxis.grid(True, linestyle="-", linewidth=0.45, color="#E4E4E4", alpha=0.7)
     ax.set_axisbelow(True)
-    ax.tick_params(axis="both", which="major", labelsize=7.5, width=0.7, length=3.0, colors="#222222")
+    ax.tick_params(
+        axis="both", which="major", labelsize=7.5, width=0.7, length=3.0, colors="#222222"
+    )
 
 
 def _plot_single_axis(ax: Any, spec: dict[str, Any], panel_label: str | None = None) -> None:
@@ -149,7 +151,13 @@ def _plot_single_axis(ax: Any, spec: dict[str, Any], panel_label: str | None = N
     if spec.get("show_title") and spec.get("title"):
         ax.set_title(str(spec["title"]), fontsize=8.5, fontweight="bold", pad=5)
     elif panel_label and spec.get("panel_title"):
-        ax.set_title(f"{panel_label} {spec['panel_title']}", fontsize=8.0, fontweight="bold", loc="left", pad=4)
+        ax.set_title(
+            f"{panel_label} {spec['panel_title']}",
+            fontsize=8.0,
+            fontweight="bold",
+            loc="left",
+            pad=4,
+        )
     elif panel_label:
         ax.set_title(panel_label, fontsize=8.5, fontweight="bold", loc="left", pad=4)
 
